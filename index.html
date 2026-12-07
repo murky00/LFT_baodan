@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>随手报单 - 录单与物流台账</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --primary: #1677ff;
+      --primary-light: #e8f3ff;
+      --success: #00b578;
+      --success-bg: #e6f9f1;
+      --warning: #ff8f1f;
+      --warning-bg: #fff5e6;
+      --danger: #ff3141;
+      --danger-bg: #ffecee;
+      --purple: #722ed1;
+      --purple-bg: #f4ebff;
+      --text: #1f2329;
+      --text-sub: #646a73;
+      --text-muted: #8f959e;
+      --border: #ebeef5;
+      --radius: 14px;
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #e9edf2;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background: var(--bg);
+      position: relative;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom));
+      box-shadow: 0 0 24px rgba(0,0,0,0.06);
+    }
+
+    /* 顶部标题栏 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid rgba(235, 238, 245, 0.8);
+    }
+    .topbar-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .topbar-action {
+      font-size: 13px;
+      color: var(--primary);
+      background: var(--primary-light);
+      border: none;
+      padding: 5px 10px;
+      border-radius: 16px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .page {
+      display: none;
+      padding: 12px 14px;
+    }
+    .page.active {
+      display: block;
+    }
+
+    /* 通用卡片 */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    /* 报单方案选择条 */
+    .picker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .picker-label {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .req {
+      color: var(--danger);
+      margin-right: 2px;
+    }
+    .picker-val {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 68%;
+    }
+
+    /* 方案详情卡 */
+    .scheme-box {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .scheme-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: #f2f4f8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #8f959e;
+    }
+    .scheme-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
+    .scheme-price {
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+    .scheme-price strong {
+      color: var(--primary);
+      font-size: 16px;
+    }
+
+    .address-box {
+      margin-top: 12px;
+      background: #fff9eb;
+      border: 1px solid #ffe8b8;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #8c5a00;
+      line-height: 1.5;
+    }
+    .copy-btn-mini {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid #f0d7a3;
+      background: #fff;
+      color: #8c5a00;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* 分段切换（单个/批量） */
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .seg-btn {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-sub);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* 表单元素 */
+    .field-label {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .field-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    textarea, input[type="text"], input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fafbfc;
+      outline: none;
+      font-family: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    textarea:focus, input:focus {
+      border-color: var(--primary);
+      background: #fff;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 84px;
+    }
+
+    .detect-hint {
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .detect-hint span {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* 快捷平台标签 */
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      padding: 5px 11px;
+      border-radius: 16px;
+      font-size: 12px;
+      background: #f2f4f7;
+      color: var(--text-sub);
+      border: 1px solid transparent;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip.active {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: #b7d7ff;
+      font-weight: 600;
+    }
+
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-top: 1px solid #f2f4f7;
+    }
+    .form-row:first-child {
+      border-top: none;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .step-val {
+      min-width: 24px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .inline-input {
+      width: 150px !important;
+      text-align: right;
+      padding: 6px 10px !important;
+    }
+
+    .submit-btn {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(22, 119, 255, 0.25);
+      margin-top: 6px;
+    }
+    .submit-btn:active {
+      opacity: 0.9;
+      transform: scale(0.99);
+    }
+
+    /* 物流轨迹页面：顶部4格统计 */
+    .stat-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stat-mini-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 12px 6px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      border: 1.5px solid transparent;
+    }
+    .stat-mini-card.active {
+      border-color: var(--primary);
+      background: #f8fbff;
+    }
+    .stat-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      margin: 0 auto 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stat-num {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .search-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+    .search-input-wrap input {
+      padding-left: 34px;
+      background: #fff;
+      height: 38px;
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+
+    /* 物流记录卡片（参考图1） */
+    .track-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--warning);
+      position: relative;
+    }
+    .track-card.status-signed, .track-card.status-settled {
+      border-left-color: var(--success);
+    }
+    .track-card.status-pending_track {
+      border-left-color: var(--purple);
+    }
+    .track-card.status-problem {
+      border-left-color: var(--danger);
+    }
+    .track-card.status-pending_settle {
+      border-left-color: var(--primary);
+    }
+
+    .track-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .track-no-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .track-no {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      word-break: break-all;
+    }
+    .icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 2px 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-gray { background: #f2f3f5; color: #646a73; }
+    .badge-green { background: var(--success-bg); color: var(--success); }
+    .badge-orange { background: var(--warning-bg); color: var(--warning); }
+    .badge-blue { background: var(--primary-light); color: var(--primary); }
+    .badge-purple { background: var(--purple-bg); color: var(--purple); }
+    .badge-red { background: var(--danger-bg); color: var(--danger); }
+
+    .btn-outline-sm {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .track-meta {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-sub);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .platform-tag {
+      background: #f0f4ff;
+      color: #2f54eb;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .track-log-box {
+      margin-top: 10px;
+      background: #f7f8fa;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .track-log-time {
+      color: var(--text);
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .track-footer {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .track-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* 我的页（参考图3） */
+    .profile-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 2px 14px;
+    }
+    .avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #e6ebf2;
+      color: #646a73;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .profile-name {
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .profile-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .summary-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      text-align: center;
+      padding: 6px 0;
+    }
+    .summary-4 .item {
+      position: relative;
+      padding: 2px 4px;
+    }
+    .summary-4 .item + .item::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 18%;
+      height: 64%;
+      width: 1px;
+      background: #f0f2f5;
+    }
+    .summary-4 .val {
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .summary-4 .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .menu-list .menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 2px;
+      border-bottom: 1px solid #f2f4f7;
+      cursor: pointer;
+    }
+    .menu-list .menu-item:last-child {
+      border-bottom: none;
+    }
+    .menu-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    /* 底部悬浮胶囊导航 */
+    .bottom-nav {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 456px;
+      height: 62px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-radius: 32px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px;
+      z-index: 50;
+      border: 1px solid rgba(255,255,255,0.8);
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border-radius: 24px;
+      color: var(--text-sub);
+      font-size: 11px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+    .nav-item.active {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* 弹窗 Modal */
+    .modal-mask {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-mask.show {
+      display: flex;
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 86vh;
+      background: #fff;
+      border-radius: 20px 20px 0 0;
+      padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      animation: slideUp .18s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .close-x {
+      border: none;
+      background: #f2f4f7;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--text-sub);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(25, 28, 34, 0.88);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      z-index: 200;
+      display: none;
+      white-space: nowrap;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部栏 -->
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">报单</div>
+      <button class="topbar-action" id="topbarBtn" onclick="handleTopbarAction()">快速查单</button>
+    </div>
+
+    <!-- 页面1：报单（参考图2） -->
+    <section id="page-report" class="page active">
+      <div class="card picker-row" onclick="openSchemePicker()">
+        <div class="picker-label"><span class="req">*</span>报单方案</div>
+        <div class="picker-val">
+          <span id="selectedSchemeName">请选择方案</span>
+          <span>›</span>
+        </div>
+      </div>
+
+      <div class="card" id="schemeDetailCard">
+        <div class="scheme-box">
+          <div class="scheme-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+              <line x1="12" y1="22.08" x2="12" y2="12"/>
+            </svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div class="scheme-title" id="schemeCardTitle">-</div>
+            <div class="scheme-price">应结算单价：<strong id="schemeCardPrice">0.00</strong> 元</div>
+          </div>
+        </div>
+        <div class="address-box">
+          <div id="schemeCardAddress">转寄地址：暂未设置</div>
+          <button class="copy-btn-mini" title="复制地址" onclick="copyCurrentAddress()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="seg-tabs">
+          <button class="seg-btn active" id="modeSingleBtn" onclick="setReportMode('single')">单个报单</button>
+          <button class="seg-btn" id="modeBatchBtn" onclick="setReportMode('batch')">批量报单</button>
+        </div>
+
+        <!-- 平台快捷标签：解决第二天要一个平台一个平台找 -->
+        <div class="field-label">
+          <span><span class="req">*</span>下单平台</span>
+          <span class="field-sub">方便次日按平台对账</span>
+        </div>
+        <div class="chip-group" id="platformChips"></div>
+
+        <div class="field-label">
+          <span>下单账号 / 手机尾号</span>
+          <span class="field-sub">防忘是哪个号下的单</span>
+        </div>
+        <input type="text" id="accountInput" placeholder="如：138****8888 / 主号" style="margin-bottom:8px;" />
+        <div class="chip-group" id="recentAccountChips"></div>
+
+        <div class="field-label">
+          <span>快递单号 <span class="field-sub">(刚下单可先留空，后续补填)</span></span>
+        </div>
+        <textarea id="trackingInput" oninput="onTrackingInput()" placeholder="支持多个单号，一行一个（单个模式=子母件合为一单；批量模式=每行算一单）"></textarea>
+        <div class="detect-hint">已识别 <span id="detectedCount">0</span> 个快递单号 <span id="detectedCourier"></span></div>
+
+        <div class="form-row" style="margin-top:8px;">
+          <div style="font-weight:600;">订单数量</div>
+          <div class="stepper">
+            <button class="step-btn" onclick="changeQty(-1)">-</button>
+            <div class="step-val" id="qtyVal">1</div>
+            <button class="step-btn" onclick="changeQty(1)">+</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div style="font-weight:600;">实付成本 (单价/总付)</div>
+          <input type="number" step="0.01" id="paidInput" class="inline-input" placeholder="选填，算利润" oninput="updateAmountPreview()" />
+        </div>
+
+        <div class="form-row">
+          <div style="font-weight:600;">应结算金额</div>
+          <div style="text-align:right;">
+            <div style="color:var(--primary);font-size:17px;font-weight:700;" id="settleTotalPreview">¥ 0.00</div>
+            <div style="font-size:11px;color:var(--success);" id="profitPreview"></div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div style="font-weight:600;">平台订单号</div>
+          <input type="text" id="platformOrderInput" class="inline-input" style="width:190px!important;" placeholder="选填，防漏单" />
+        </div>
+
+        <div style="margin-top:10px;">
+          <div class="field-label">备注</div>
+          <textarea id="remarkInput" style="min-height:60px;" placeholder="补充说明，如：用了20元礼金、赠品一起寄等（选填）"></textarea>
+        </div>
+
+        <button class="submit-btn" onclick="submitReport()">立即记录 / 报单</button>
+      </div>
+    </section>
+
+    <!-- 页面2：物流轨迹与台账（参考图1） -->
+    <section id="page-tracking" class="page">
+      <div class="stat-grid-4">
+        <div class="stat-mini-card" id="filter-pending_track" onclick="setStatusFilter('pending_track')">
+          <div class="stat-icon" style="background:var(--purple-bg);color:var(--purple);">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="stat-num" style="color:var(--purple);" id="statPendingTrack">0</div>
+          <div class="stat-lbl">缺单号</div>
+        </div>
+        <div class="stat-mini-card" id="filter-transit" onclick="setStatusFilter('transit')">
+          <div class="stat-icon" style="background:var(--warning-bg);color:var(--warning);">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+          </div>
+          <div class="stat-num" style="color:var(--warning);" id="statTransit">0</div>
+          <div class="stat-lbl">在途单号</div>
+        </div>
+        <div class="stat-mini-card" id="filter-signed" onclick="setStatusFilter('signed')">
+          <div class="stat-icon" style="background:var(--success-bg);color:var(--success);">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </div>
+          <div class="stat-num" style="color:var(--success);" id="statSigned">0</div>
+          <div class="stat-lbl">已签收</div>
+        </div>
+        <div class="stat-mini-card active" id="filter-all" onclick="setStatusFilter('all')">
+          <div class="stat-icon" style="background:var(--primary-light);color:var(--primary);">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </div>
+          <div class="stat-num" style="color:var(--primary);" id="statTotal">0</div>
+          <div class="stat-lbl">单号总数</div>
+        </div>
+      </div>
+
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <span class="search-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input type="text" id="searchInput" placeholder="搜单号 / 方案 / 账号 / 备注" oninput="renderTrackingList()" />
+        </div>
+        <button class="btn-outline-sm" style="height:38px;padding:0 12px;" onclick="exportCSV()">导出表</button>
+      </div>
+
+      <div class="chip-group" id="trackPlatformFilter" style="margin-bottom:10px;"></div>
+
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" id="trackSummaryText">共 0 条记录</div>
+      <div id="trackingListContainer"></div>
+    </section>
+
+    <!-- 页面3：方案库管理 -->
+    <section id="page-schemes" class="page">
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-weight:700;font-size:15px;">报单方案 & 收货地址库</div>
+          <div style="font-size:12px;color:var(--text-muted);">预设好商品单价和转寄地址，下单时直接选用</div>
+        </div>
+        <button class="submit-btn" style="width:auto;height:36px;padding:0 14px;margin:0;font-size:13px;" onclick="openSchemeEditor()">+ 新增方案</button>
+      </div>
+      <div id="schemeManageList"></div>
+    </section>
+
+    <!-- 页面4：我的与账本统计（参考图3） -->
+    <section id="page-mine" class="page">
+      <div class="profile-header">
+        <div class="avatar" id="profileAvatar">单</div>
+        <div style="flex:1;">
+          <div class="profile-name" id="profileName">我的报单小账本</div>
+          <div class="profile-sub" id="profileSub">本地实时保存 · 建议定期导出备份</div>
+        </div>
+        <button class="btn-outline-sm" onclick="editProfile()">修改</button>
+      </div>
+
+      <div class="card">
+        <div class="summary-4">
+          <div class="item">
+            <div class="val" id="mineTotalCount">0</div>
+            <div class="lbl">全部报单</div>
+          </div>
+          <div class="item">
+            <div class="val" id="mineWaitIn">0</div>
+            <div class="lbl">待入库/在途</div>
+          </div>
+          <div class="item">
+            <div class="val" id="mineWaitSettle">0</div>
+            <div class="lbl">待结算</div>
+          </div>
+          <div class="item">
+            <div class="val" id="mineSettledMoney">¥0.00</div>
+            <div class="lbl">已结算金额</div>
+          </div>
+        </div>
+        <div style="border-top:1px solid #f2f4f7;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:12px;color:var(--text-sub);">
+          <span>应结总额：<strong id="mineTotalShould" style="color:var(--text);">¥0.00</strong></span>
+          <span>累计预估利润：<strong id="mineTotalProfit" style="color:var(--success);">¥0.00</strong></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field-label" style="margin-bottom:10px;">
+          <span>各平台下单汇总</span>
+          <span class="field-sub">点击可直接跳到对应平台订单</span>
+        </div>
+        <div id="platformStatsBox"></div>
+      </div>
+
+      <div class="card menu-list">
+        <div class="menu-item" onclick="exportCSV()">
+          <div class="menu-left">
+            <span style="color:var(--success);">📊</span>
+            <span>导出 Excel 台账 (.csv)</span>
+          </div>
+          <span style="color:var(--text-muted);">›</span>
+        </div>
+        <div class="menu-item" onclick="exportJSON()">
+          <div class="menu-left">
+            <span style="color:var(--primary);">💾</span>
+            <span>导出完整备份 (.json)</span>
+          </div>
+          <span style="color:var(--text-muted);">›</span>
+        </div>
+        <div class="menu-item" onclick="triggerImportJSON()">
+          <div class="menu-left">
+            <span style="color:var(--warning);">📥</span>
+            <span>从备份恢复数据 (.json)</span>
+          </div>
+          <span style="color:var(--text-muted);">›</span>
+        </div>
+        <div class="menu-item" onclick="clearAllData()">
+          <div class="menu-left" style="color:var(--danger);">
+            <span>🗑️</span>
+            <span>清空全部本地数据</span>
+          </div>
+          <span style="color:var(--text-muted);">›</span>
+        </div>
+      </div>
+      <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="handleImportJSON(event)" />
+    </section>
+
+    <!-- 底部悬浮导航 -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="report" onclick="switchTab('report')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        <span>报单</span>
+      </button>
+      <button class="nav-item" data-tab="tracking" onclick="switchTab('tracking')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
+        </svg>
+        <span>物流轨迹</span>
+      </button>
+      <button class="nav-item" data-tab="schemes" onclick="switchTab('schemes')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        </svg>
+        <span>方案库</span>
+      </button>
+      <button class="nav-item" data-tab="mine" onclick="switchTab('mine')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 弹窗：选择方案 -->
+  <div class="modal-mask" id="schemePickerModal" onclick="closeModalOnMask(event, 'schemePickerModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <span>选择报单方案</span>
+        <button class="close-x" onclick="closeModal('schemePickerModal')">×</button>
+      </div>
+      <div id="schemePickerList"></div>
+      <button class="btn-outline-sm" style="width:100%;height:40px;margin-top:8px;" onclick="closeModal('schemePickerModal');switchTab('schemes');openSchemeEditor();">+ 新建报单方案</button>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增/编辑方案 -->
+  <div class="modal-mask" id="schemeEditorModal" onclick="closeModalOnMask(event, 'schemeEditorModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <span id="schemeEditorTitle">新增报单方案</span>
+        <button class="close-x" onclick="closeModal('schemeEditorModal')">×</button>
+      </div>
+      <input type="hidden" id="editSchemeId" />
+      <div class="field-label">方案名称</div>
+      <input type="text" id="editSchemeName" placeholder="如：11-30-3唯品会韩束（礼金）445固返" style="margin-bottom:12px;" />
+      <div class="field-label">应结算单价 (元)</div>
+      <input type="number" step="0.01" id="editSchemePrice" placeholder="如：445" style="margin-bottom:12px;" />
+      <div class="field-label">默认平台</div>
+      <input type="text" id="editSchemePlatform" placeholder="如：唯品会" style="margin-bottom:12px;" />
+      <div class="field-label">转寄地址</div>
+      <textarea id="editSchemeAddress" placeholder="收件人 电话 省市区详细仓库地址" style="margin-bottom:14px;"></textarea>
+      <button class="submit-btn" onclick="saveScheme()">保存方案</button>
+    </div>
+  </div>
+
+  <!-- 弹窗：订单详情与补填单号/改状态 -->
+  <div class="modal-mask" id="orderDetailModal" onclick="closeModalOnMask(event, 'orderDetailModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <span>订单详情与状态更新</span>
+        <button class="close-x" onclick="closeModal('orderDetailModal')">×</button>
+      </div>
+      <input type="hidden" id="detailOrderId" />
+      <div class="field-label">方案名称</div>
+      <input type="text" id="detailSchemeName" style="margin-bottom:10px;" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <div>
+          <div class="field-label">下单平台</div>
+          <input type="text" id="detailPlatform" />
+        </div>
+        <div>
+          <div class="field-label">下单账号</div>
+          <input type="text" id="detailAccount" />
+        </div>
+      </div>
+      <div class="field-label">
+        <span>快递单号（多个用换行或逗号隔开）</span>
+      </div>
+      <textarea id="detailTracking" style="min-height:60px;margin-bottom:10px;" placeholder="补填快递单号"></textarea>
+
+      <div class="field-label">订单状态</div>
+      <div class="chip-group" id="detailStatusChips" style="margin-bottom:10px;"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <div>
+          <div class="field-label">应结算金额 (元)</div>
+          <input type="number" step="0.01" id="detailSettle" />
+        </div>
+        <div>
+          <div class="field-label">实付成本 (元)</div>
+          <input type="number" step="0.01" id="detailPaid" />
+        </div>
+      </div>
+
+      <div class="field-label">平台订单号</div>
+      <input type="text" id="detailPlatformOrderNo" style="margin-bottom:10px;" />
+
+      <div class="field-label">物流轨迹 / 备注说明</div>
+      <textarea id="detailLogNote" style="min-height:64px;margin-bottom:12px;" placeholder="可粘贴快递最后一条轨迹或个人备注"></textarea>
+
+      <div style="display:flex;gap:8px;">
+        <button class="btn-outline-sm" style="flex:1;height:42px;color:var(--danger);border-color:#ffd0d4;" onclick="deleteCurrentOrder()">删除记录</button>
+        <button class="submit-btn" style="flex:2;margin-top:0;height:42px;" onclick="saveOrderDetail()">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const KEYS = {
+      SCHEMES: 'bd_schemes_v1',
+      ORDERS: 'bd_orders_v1',
+      ACCOUNTS: 'bd_accounts_v1',
+      PROFILE: 'bd_profile_v1',
+      SEEDED: 'bd_seeded_v1'
+    };
+
+    const PLATFORMS = ['唯品会', '淘宝/天猫', '京东', '拼多多', '抖音', '小红书', '其他'];
+
+    const STATUS_MAP = {
+      pending_track: { label: '缺单号', badge: 'badge-purple' },
+      transit: { label: '在途', badge: 'badge-orange' },
+      signed: { label: '已签收', badge: 'badge-green' },
+      pending_settle: { label: '待结算', badge: 'badge-blue' },
+      settled: { label: '已结算', badge: 'badge-green' },
+      problem: { label: '问题件', badge: 'badge-red' }
+    };
+
+    let state = {
+      schemes: [],
+      orders: [],
+      accounts: [],
+      profile: { name: '我的报单小账本', sub: '本地实时保存 · 建议定期导出备份' },
+      selectedSchemeId: '',
+      selectedPlatform: '唯品会',
+      reportMode: 'single',
+      qty: 1,
+      statusFilter: 'all',
+      platformFilter: '全部',
+      detailStatus: 'transit'
+    };
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 2000);
+    }
+
+    function copyText(text, okMsg = '已复制到剪贴板') {
+      if (!text) return showToast('没有可复制的内容');
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+      } else {
+        fallbackCopy(text, okMsg);
+      }
+    }
+
+    function fallbackCopy(text, okMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(okMsg);
+      } catch (e) {
+        showToast('复制失败，请手动长按复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function detectCourier(no) {
+      const s = (no || '').trim().toUpperCase();
+      if (!s) return '待发货';
+      if (s.startsWith('SF')) return '顺丰速运';
+      if (s.startsWith('YT')) return '圆通速递';
+      if (s.startsWith('JT')) return '极兔速递';
+      if (s.startsWith('JD')) return '京东物流';
+      if (/^(75|78|73|ZTO)/.test(s)) return '中通快递';
+      if (/^(43|46|31|YD)/.test(s)) return '韵达快递';
+      if (/^(77|55|STO)/.test(s)) return '申通快递';
+      if (/^(98|97|EA|EMS)/.test(s)) return '邮政EMS';
+      return '快递物流';
+    }
+
+    function nowStr() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function loadData() {
+      const seeded = localStorage.getItem(KEYS.SEEDED);
+      if (!seeded) {
+        const defaultSchemes = [
+          {
+            id: 'sc_1',
+            name: '11-30-3唯品会韩束（礼金）445固返',
+            price: 445,
+            platform: '唯品会',
+            address: '鼎盛 16668461156 河南省焦作市解放区王褚街道小北张村宜美电商仓库'
+          },
+          {
+            id: 'sc_2',
+            name: '12-1-5唯品会 自然堂多肽 固返755',
+            price: 755,
+            platform: '唯品会',
+            address: '鼎盛 16668461156 河南省焦作市解放区王褚街道小北张村宜美电商仓库'
+          },
+          {
+            id: 'sc_3',
+            name: '汤臣倍健固返102',
+            price: 102,
+            platform: '京东',
+            address: '示例仓库：张先生 13800138000 广东省广州市白云区XX物流园'
+          }
+        ];
+        const defaultOrders = [
+          {
+            id: 'od_1',
+            trackingNos: ['SF5166987817811'],
+            courier: '顺丰速运',
+            schemeName: '11-30-3唯品会韩束（礼金）445固返',
+            platform: '唯品会',
+            account: '主号 1876',
+            platformOrderNo: '',
+            qty: 1,
+            settleAmount: 445,
+            paidAmount: 410,
+            status: 'transit',
+            logNote: '已下单录表，等待顺丰揽收更新',
+            remark: '',
+            createdAt: nowStr(),
+            updatedAt: nowStr()
+          },
+          {
+            id: 'od_2',
+            trackingNos: ['YT7660299074160'],
+            courier: '圆通速递',
+            schemeName: '12-1-5唯品会 自然堂多肽 固返755',
+            platform: '唯品会',
+            account: '小号 9923',
+            platformOrderNo: '',
+            qty: 1,
+            settleAmount: 755,
+            paidAmount: 710,
+            status: 'signed',
+            logNote: '您的快件已投递，收件人：本人。',
+            remark: '',
+            createdAt: nowStr(),
+            updatedAt: nowStr()
+          },
+          {
+            id: 'od_3',
+            trackingNos: [],
+            courier: '待发货',
+            schemeName: '汤臣倍健固返102',
+            platform: '京东',
+            account: '主号 1876',
+            platformOrderNo: 'JD2901847712',
+            qty: 1,
+            settleAmount: 102,
+            paidAmount: 89,
+            status: 'pending_track',
+            logNote: '刚下单先记一笔，明天去京东补单号',
+            remark: '用了PLUS券',
+            createdAt: nowStr(),
+            updatedAt: nowStr()
+          }
+        ];
+        localStorage.setItem(KEYS.SCHEMES, JSON.stringify(defaultSchemes));
+        localStorage.setItem(KEYS.ORDERS, JSON.stringify(defaultOrders));
+        localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(['主号 1876', '小号 9923']));
+        localStorage.setItem(KEYS.SEEDED, '1');
+      }
+
+      try {
+        state.schemes = JSON.parse(localStorage.getItem(KEYS.SCHEMES) || '[]');
+        state.orders = JSON.parse(localStorage.getItem(KEYS.ORDERS) || '[]');
+        state.accounts = JSON.parse(localStorage.getItem(KEYS.ACCOUNTS) || '[]');
+        const pf = JSON.parse(localStorage.getItem(KEYS.PROFILE) || 'null');
+        if (pf) state.profile = pf;
+      } catch (e) {
+        console.error(e);
+      }
+
+      if (state.schemes.length > 0) {
+        state.selectedSchemeId = state.schemes[0].id;
+        state.selectedPlatform = state.schemes[0].platform || '唯品会';
+      }
+    }
+
+    function saveAll() {
+      localStorage.setItem(KEYS.SCHEMES, JSON.stringify(state.schemes));
+      localStorage.setItem(KEYS.ORDERS, JSON.stringify(state.orders));
+      localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(state.accounts));
+      localStorage.setItem(KEYS.PROFILE, JSON.stringify(state.profile));
+    }
+
+    // 页面切换
+    function switchTab(tab) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById('page-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+
+      const titleMap = {
+        report: '报单',
+        tracking: '物流轨迹',
+        schemes: '方案库',
+        mine: '我的'
+      };
+      const actionMap = {
+        report: '看缺单号',
+        tracking: '+ 记一单',
+        schemes: '+ 新方案',
+        mine: '导出表格'
+      };
+      document.getElementById('topbarTitle').textContent = titleMap[tab];
+      document.getElementById('topbarBtn').textContent = actionMap[tab];
+      document.getElementById('topbarBtn').dataset.tab = tab;
+
+      if (tab === 'report') renderReportPage();
+      if (tab === 'tracking') renderTrackingPage();
+      if (tab === 'schemes') renderSchemeManage();
+      if (tab === 'mine') renderMinePage();
+    }
+
+    function handleTopbarAction() {
+      const tab = document.getElementById('topbarBtn').dataset.tab || 'report';
+      if (tab === 'report') {
+        state.statusFilter = 'pending_track';
+        switchTab('tracking');
+      } else if (tab === 'tracking') {
+        switchTab('report');
+      } else if (tab === 'schemes') {
+        openSchemeEditor();
+      } else if (tab === 'mine') {
+        exportCSV();
+      }
+    }
+
+    // ===== 报单页逻辑 =====
+    function getCurrentScheme() {
+      return state.schemes.find(s => s.id === state.selectedSchemeId) || state.schemes[0] || {
+        id: '', name: '自定义报单', price: 0, platform: '唯品会', address: '请先在【方案库】添加方案与地址'
+      };
+    }
+
+    function renderReportPage() {
+      const sc = getCurrentScheme();
+      document.getElementById('selectedSchemeName').textContent = sc.name;
+      document.getElementById('schemeCardTitle').textContent = sc.name;
+      document.getElementById('schemeCardPrice').textContent = Number(sc.price || 0).toFixed(2);
+      document.getElementById('schemeCardAddress').textContent = '转寄地址：' + (sc.address || '未设置');
+
+      // 平台芯片
+      const pBox = document.getElementById('platformChips');
+      pBox.innerHTML = PLATFORMS.map(p =>
+        `<span class="chip ${state.selectedPlatform === p ? 'active' : ''}" onclick="selectPlatform('${p}')">${p}</span>`
+      ).join('');
+
+      // 常用账号芯片
+      const aBox = document.getElementById('recentAccountChips');
+      if (state.accounts.length) {
+        aBox.innerHTML = state.accounts.slice(0, 6).map(acc =>
+          `<span class="chip" onclick="document.getElementById('accountInput').value='${escapeHtml(acc)}'">${escapeHtml(acc)}</span>`
+        ).join('');
+      } else {
+        aBox.innerHTML = '';
+      }
+
+      updateAmountPreview();
+    }
+
+    function selectPlatform(p) {
+      state.selectedPlatform = p;
+      renderReportPage();
+    }
+
+    function copyCurrentAddress() {
+      const sc = getCurrentScheme();
+      copyText(sc.address, '转寄地址已复制');
+    }
+
+    function setReportMode(mode) {
+      state.reportMode = mode;
+      document.getElementById('modeSingleBtn').classList.toggle('active', mode === 'single');
+      document.getElementById('modeBatchBtn').classList.toggle('active', mode === 'batch');
+      onTrackingInput();
+    }
+
+    function parseLines(raw) {
+      return raw.split(/[\n,;，；\s]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function onTrackingInput() {
+      const raw = document.getElementById('trackingInput').value;
+      const lines = parseLines(raw);
+      document.getElementById('detectedCount').textContent = lines.length;
+      if (lines.length > 0) {
+        document.getElementById('detectedCourier').textContent = `(${detectCourier(lines[0])})`;
+      } else {
+        document.getElementById('detectedCourier').textContent = '';
+      }
+      if (state.reportMode === 'batch' && lines.length > 0) {
+        state.qty = lines.length;
+        document.getElementById('qtyVal').textContent = state.qty;
+      }
+      updateAmountPreview();
+    }
+
+    function changeQty(delta) {
+      state.qty = Math.max(1, state.qty + delta);
+      document.getElementById('qtyVal').textContent = state.qty;
+      updateAmountPreview();
+    }
+
+    function updateAmountPreview() {
+      const sc = getCurrentScheme();
+      const total = Number(sc.price || 0) * state.qty;
+      document.getElementById('settleTotalPreview').textContent = '¥ ' + total.toFixed(2);
+      const paid = parseFloat(document.getElementById('paidInput').value);
+      const profitEl = document.getElementById('profitPreview');
+      if (!isNaN(paid) && paid > 0) {
+        const profit = total - paid;
+        profitEl.textContent = `预估利润：${profit >= 0 ? '+' : ''}${profit.toFixed(2)} 元`;
+        profitEl.style.color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
+      } else {
+        profitEl.textContent = '';
+      }
+    }
+
+    function submitReport() {
+      const sc = getCurrentScheme();
+      const account = document.getElementById('accountInput').value.trim();
+      const trackingList = parseLines(document.getElementById('trackingInput').value);
+      const paidRaw = parseFloat(document.getElementById('paidInput').value);
+      const platformOrderNo = document.getElementById('platformOrderInput').value.trim();
+      const remark = document.getElementById('remarkInput').value.trim();
+
+      if (account && !state.accounts.includes(account)) {
+        state.accounts.unshift(account);
+        state.accounts = state.accounts.slice(0, 10);
+      }
+
+      const now = nowStr();
+      const unitPrice = Number(sc.price || 0);
+
+      if (state.reportMode === 'batch' && trackingList.length > 1) {
+        const perPaid = !isNaN(paidRaw) ? Number((paidRaw / trackingList.length).toFixed(2)) : 0;
+        trackingList.slice().reverse().forEach(no => {
+          state.orders.unshift({
+            id: 'od_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            trackingNos: [no],
+            courier: detectCourier(no),
+            schemeName: sc.name,
+            platform: state.selectedPlatform,
+            account,
+            platformOrderNo,
+            qty: 1,
+            settleAmount: unitPrice,
+            paidAmount: perPaid,
+            status: 'transit',
+            logNote: '已录表，等待物流更新',
+            remark,
+            createdAt: now,
+            updatedAt: now
+          });
+        });
+        showToast(`批量记录成功，共 ${trackingList.length} 单`);
+      } else {
+        const hasTrack = trackingList.length > 0;
+        const totalSettle = Number((unitPrice * state.qty).toFixed(2));
+        state.orders.unshift({
+          id: 'od_' + Date.now(),
+          trackingNos: trackingList,
+          courier: hasTrack ? detectCourier(trackingList[0]) : '待发货',
+          schemeName: sc.name,
+          platform: state.selectedPlatform,
+          account,
+          platformOrderNo,
+          qty: state.qty,
+          settleAmount: totalSettle,
+          paidAmount: !isNaN(paidRaw) ? paidRaw : 0,
+          status: hasTrack ? 'transit' : 'pending_track',
+          logNote: hasTrack ? '已录表，等待物流更新' : '已下单记账，待平台发货后补填单号',
+          remark,
+          createdAt: now,
+          updatedAt: now
+        });
+        showToast(hasTrack ? '报单记录已保存' : '已记为【缺单号】，稍后补填即可');
+      }
+
+      saveAll();
+      // 重置输入项
+      document.getElementById('trackingInput').value = '';
+      document.getElementById('paidInput').value = '';
+      document.getElementById('platformOrderInput').value = '';
+      document.getElementById('remarkInput').value = '';
+      state.qty = 1;
+      document.getElementById('qtyVal').textContent = '1';
+      onTrackingInput();
+    }
+
+    // ===== 方案选择与管理 =====
+    function openSchemePicker() {
+      const listEl = document.getElementById('schemePickerList');
+      listEl.innerHTML = state.schemes.map(s => `
+        <div class="card" style="box-shadow:none;border:1px solid ${s.id === state.selectedSchemeId ? 'var(--primary)' : 'var(--border)'};cursor:pointer;" onclick="pickScheme('${s.id}')">
+          <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(s.name)}</div>
+          <div style="font-size:12px;color:var(--text-sub);">单价：¥${Number(s.price).toFixed(2)} · 默认平台：${escapeHtml(s.platform || '不限')}</div>
+        </div>
+      `).join('');
+      document.getElementById('schemePickerModal').classList.add('show');
+    }
+
+    function pickScheme(id) {
+      state.selectedSchemeId = id;
+      const sc = getCurrentScheme();
+      if (sc.platform && PLATFORMS.includes(sc.platform)) {
+        state.selectedPlatform = sc.platform;
+      }
+      closeModal('schemePickerModal');
+      renderReportPage();
+    }
+
+    function renderSchemeManage() {
+      const el = document.getElementById('schemeManageList');
+      if (!state.schemes.length) {
+        el.innerHTML = '<div class="empty-state">暂无方案，点击右上角新增</div>';
+        return;
+      }
+      el.innerHTML = state.schemes.map(s => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div style="font-weight:700;font-size:15px;">${escapeHtml(s.name)}</div>
+            <div style="color:var(--primary);font-weight:700;white-space:nowrap;">¥${Number(s.price).toFixed(2)}</div>
+          </div>
+          <div style="font-size:12px;color:var(--text-sub);margin:6px 0;">平台：${escapeHtml(s.platform || '未指定')}</div>
+          <div style="font-size:12px;color:var(--text-muted);background:#f7f8fa;padding:8px 10px;border-radius:8px;margin-bottom:10px;">${escapeHtml(s.address || '无转寄地址')}</div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="btn-outline-sm" onclick="deleteScheme('${s.id}')" style="color:var(--danger);">删除</button>
+            <button class="btn-outline-sm" onclick="openSchemeEditor('${s.id}')">编辑</button>
+            <button class="btn-outline-sm" style="border-color:var(--primary);color:var(--primary);" onclick="useSchemeNow('${s.id}')">去报单</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function useSchemeNow(id) {
+      pickScheme(id);
+      switchTab('report');
+    }
+
+    function openSchemeEditor(id = '') {
+      const sc = state.schemes.find(s => s.id === id);
+      document.getElementById('schemeEditorTitle').textContent = sc ? '编辑报单方案' : '新增报单方案';
+      document.getElementById('editSchemeId').value = sc ? sc.id : '';
+      document.getElementById('editSchemeName').value = sc ? sc.name : '';
+      document.getElementById('editSchemePrice').value = sc ? sc.price : '';
+      document.getElementById('editSchemePlatform').value = sc ? (sc.platform || '唯品会') : '唯品会';
+      document.getElementById('editSchemeAddress').value = sc ? sc.address : '';
+      document.getElementById('schemeEditorModal').classList.add('show');
+    }
+
+    function saveScheme() {
+      const id = document.getElementById('editSchemeId').value;
+      const name = document.getElementById('editSchemeName').value.trim();
+      const price = parseFloat(document.getElementById('editSchemePrice').value) || 0;
+      const platform = document.getElementById('editSchemePlatform').value.trim() || '唯品会';
+      const address = document.getElementById('editSchemeAddress').value.trim();
+      if (!name) return showToast('请填写方案名称');
+
+      if (id) {
+        const idx = state.schemes.findIndex(s => s.id === id);
+        if (idx > -1) state.schemes[idx] = { id, name, price, platform, address };
+      } else {
+        const newId = 'sc_' + Date.now();
+        state.schemes.unshift({ id: newId, name, price, platform, address });
+        state.selectedSchemeId = newId;
+      }
+      saveAll();
+      closeModal('schemeEditorModal');
+      renderSchemeManage();
+      renderReportPage();
+      showToast('方案已保存');
+    }
+
+    function deleteScheme(id) {
+      if (state.schemes.length <= 1) return showToast('至少保留一个方案');
+      state.schemes = state.schemes.filter(s => s.id !== id);
+      if (state.selectedSchemeId === id) state.selectedSchemeId = state.schemes[0].id;
+      saveAll();
+      renderSchemeManage();
+      showToast('已删除方案');
+    }
+
+    // ===== 物流轨迹页 =====
+    function setStatusFilter(st) {
+      state.statusFilter = st;
+      ['pending_track', 'transit', 'signed', 'all'].forEach(k => {
+        const el = document.getElementById('filter-' + k);
+        if (el) el.classList.toggle('active', k === st);
+      });
+      renderTrackingList();
+    }
+
+    function renderTrackingPage() {
+      const counts = {
+        pending_track: state.orders.filter(o => o.status === 'pending_track').length,
+        transit: state.orders.filter(o => o.status === 'transit').length,
+        signed: state.orders.filter(o => ['signed', 'pending_settle', 'settled'].includes(o.status)).length,
+        all: state.orders.length
+      };
+      document.getElementById('statPendingTrack').textContent = counts.pending_track;
+      document.getElementById('statTransit').textContent = counts.transit;
+      document.getElementById('statSigned').textContent = counts.signed;
+      document.getElementById('statTotal').textContent = counts.all;
+
+      // 平台筛选标签
+      const pList = ['全部', ...PLATFORMS];
+      document.getElementById('trackPlatformFilter').innerHTML = pList.map(p =>
+        `<span class="chip ${state.platformFilter === p ? 'active' : ''}" onclick="setTrackPlatformFilter('${p}')">${p}</span>`
+      ).join('');
+
+      setStatusFilter(state.statusFilter);
+    }
+
+    function setTrackPlatformFilter(p) {
+      state.platformFilter = p;
+      renderTrackingPage();
+    }
+
+    function renderTrackingList() {
+      const kw = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = state.orders.filter(o => {
+        if (state.statusFilter === 'pending_track' && o.status !== 'pending_track') return false;
+        if (state.statusFilter === 'transit' && o.status !== 'transit') return false;
+        if (state.statusFilter === 'signed' && !['signed', 'pending_settle', 'settled'].includes(o.status)) return false;
+        if (state.platformFilter !== '全部' && o.platform !== state.platformFilter) return false;
+        if (kw) {
+          const hay = [
+            ...(o.trackingNos || []),
+            o.schemeName, o.platform, o.account, o.platformOrderNo, o.remark, o.logNote
+          ].join(' ').toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('trackSummaryText').textContent = `共 ${filtered.length} 条记录 · 点击状态或“编辑”可快速更新`;
+      const container = document.getElementById('trackingListContainer');
+      if (!filtered.length) {
+        container.innerHTML = '<div class="empty-state">当前筛选条件下暂无订单记录</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(o => {
+        const stInfo = STATUS_MAP[o.status] || STATUS_MAP.transit;
+        const mainTrack = (o.trackingNos && o.trackingNos.length) ? o.trackingNos[0] : '待补填快递单号';
+        const multiTag = (o.trackingNos && o.trackingNos.length > 1) ? ` (+${o.trackingNos.length - 1}子母件)` : '';
+        const profit = o.paidAmount > 0 ? (o.settleAmount - o.paidAmount) : null;
+
+        return `
+          <div class="track-card status-${o.status}">
+            <div class="track-head">
+              <div class="track-no-wrap">
+                <span class="track-no" style="${o.status === 'pending_track' ? 'color:var(--purple);' : ''}">${escapeHtml(mainTrack + multiTag)}</span>
+                ${o.trackingNos && o.trackingNos.length ? `
+                  <button class="icon-btn" title="复制单号" onclick="copyText('${escapeHtml(o.trackingNos.join('\\n'))}', '单号已复制')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  </button>
+                ` : ''}
+                <span class="badge ${stInfo.badge}">${stInfo.label}</span>
+              </div>
+              ${o.trackingNos && o.trackingNos.length
+                ? `<button class="btn-outline-sm" onclick="queryKuaidi('${escapeHtml(o.trackingNos[0])}')">查轨迹</button>`
+                : `<button class="btn-outline-sm" style="border-color:var(--purple);color:var(--purple);" onclick="openOrderDetail('${o.id}')">补单号</button>`
+              }
+            </div>
+
+            <div class="track-meta">
+              <span class="platform-tag">${escapeHtml(o.platform || '未标平台')}</span>
+              ${o.account ? `<span>账号:${escapeHtml(o.account)}</span>` : ''}
+              <span>· ${escapeHtml(o.schemeName)}</span>
+              <span>· ${escapeHtml(o.courier)}</span>
+            </div>
+
+            <div class="track-log-box">
+              <div class="track-log-time">更新于 ${escapeHtml(o.updatedAt || o.createdAt)} · 应结 ¥${Number(o.settleAmount).toFixed(2)}${profit !== null ? ` · 利润 ${profit >= 0 ? '+' : ''}${profit.toFixed(1)}` : ''}</div>
+              <div>${escapeHtml(o.logNote || o.remark || '暂无备注')}</div>
+            </div>
+
+            <div class="track-footer">
+              <span>${o.platformOrderNo ? '平台单号:' + escapeHtml(o.platformOrderNo) : '数量:' + o.qty}</span>
+              <div class="track-actions">
+                ${o.status === 'transit' ? `<button class="btn-outline-sm" onclick="quickSetStatus('${o.id}','signed')">已签收</button>` : ''}
+                ${(o.status === 'signed' || o.status === 'pending_settle') ? `<button class="btn-outline-sm" onclick="quickSetStatus('${o.id}','settled')">已结算</button>` : ''}
+                <button class="btn-outline-sm" onclick="openOrderDetail('${o.id}')">详情/改</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function queryKuaidi(no) {
+      copyText(no, '已复制单号，正在跳转快递100');
+      setTimeout(() => {
+        window.open('https://m.kuaidi100.com/result.jsp?nu=' + encodeURIComponent(no), '_blank');
+      }, 250);
+    }
+
+    function quickSetStatus(id, status) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      o.status = status;
+      o.updatedAt = nowStr();
+      saveAll();
+      renderTrackingPage();
+      showToast('状态已更新为：' + STATUS_MAP[status].label);
+    }
+
+    function openOrderDetail(id) {
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      document.getElementById('detailOrderId').value = o.id;
+      document.getElementById('detailSchemeName').value = o.schemeName || '';
+      document.getElementById('detailPlatform').value = o.platform || '';
+      document.getElementById('detailAccount').value = o.account || '';
+      document.getElementById('detailTracking').value = (o.trackingNos || []).join('\n');
+      document.getElementById('detailSettle').value = o.settleAmount || 0;
+      document.getElementById('detailPaid').value = o.paidAmount || '';
+      document.getElementById('detailPlatformOrderNo').value = o.platformOrderNo || '';
+      document.getElementById('detailLogNote').value = o.logNote || '';
+      state.detailStatus = o.status || 'transit';
+      renderDetailStatusChips();
+      document.getElementById('orderDetailModal').classList.add('show');
+    }
+
+    function renderDetailStatusChips() {
+      document.getElementById('detailStatusChips').innerHTML = Object.keys(STATUS_MAP).map(k =>
+        `<span class="chip ${state.detailStatus === k ? 'active' : ''}" onclick="state.detailStatus='${k}';renderDetailStatusChips();">${STATUS_MAP[k].label}</span>`
+      ).join('');
+    }
+
+    function saveOrderDetail() {
+      const id = document.getElementById('detailOrderId').value;
+      const o = state.orders.find(x => x.id === id);
+      if (!o) return;
+      const tracks = parseLines(document.getElementById('detailTracking').value);
+      o.schemeName = document.getElementById('detailSchemeName').value.trim();
+      o.platform = document.getElementById('detailPlatform').value.trim();
+      o.account = document.getElementById('detailAccount').value.trim();
+      o.trackingNos = tracks;
+      o.courier = tracks.length ? detectCourier(tracks[0]) : '待发货';
+      // 如果原本缺单号且现在填上了单号，又没手动选状态，自动变在途
+      if (o.status === 'pending_track' && state.detailStatus === 'pending_track' && tracks.length > 0) {
+        o.status = 'transit';
+      } else {
+        o.status = state.detailStatus;
+      }
+      o.settleAmount = parseFloat(document.getElementById('detailSettle').value) || 0;
+      o.paidAmount = parseFloat(document.getElementById('detailPaid').value) || 0;
+      o.platformOrderNo = document.getElementById('detailPlatformOrderNo').value.trim();
+      o.logNote = document.getElementById('detailLogNote').value.trim();
+      o.updatedAt = nowStr();
+
+      saveAll();
+      closeModal('orderDetailModal');
+      renderTrackingPage();
+      showToast('订单信息已更新');
+    }
+
+    function deleteCurrentOrder() {
+      const id = document.getElementById('detailOrderId').value;
+      if (!confirm('确定要删除这条记录吗？')) return;
+      state.orders = state.orders.filter(x => x.id !== id);
+      saveAll();
+      closeModal('orderDetailModal');
+      renderTrackingPage();
+      showToast('已删除');
+    }
+
+    // ===== 我的页面（参考图3） =====
+    function renderMinePage() {
+      document.getElementById('profileName').textContent = state.profile.name;
+      document.getElementById('profileSub').textContent = state.profile.sub;
+      document.getElementById('profileAvatar').textContent = (state.profile.name || '单').slice(0, 1);
+
+      const total = state.orders.length;
+      const waitIn = state.orders.filter(o => ['pending_track', 'transit'].includes(o.status)).length;
+      const waitSettle = state.orders.filter(o => ['signed', 'pending_settle'].includes(o.status)).length;
+      const settledMoney = state.orders.filter(o => o.status === 'settled').reduce((s, o) => s + Number(o.settleAmount || 0), 0);
+      const totalShould = state.orders.reduce((s, o) => s + Number(o.settleAmount || 0), 0);
+      const totalProfit = state.orders.reduce((s, o) => o.paidAmount > 0 ? s + (o.settleAmount - o.paidAmount) : s, 0);
+
+      document.getElementById('mineTotalCount').textContent = total;
+      document.getElementById('mineWaitIn').textContent = waitIn;
+      document.getElementById('mineWaitSettle').textContent = waitSettle;
+      document.getElementById('mineSettledMoney').textContent = '¥' + settledMoney.toFixed(2);
+      document.getElementById('mineTotalShould').textContent = '¥' + totalShould.toFixed(2);
+      document.getElementById('mineTotalProfit').textContent = '¥' + totalProfit.toFixed(2);
+
+      // 各平台汇总
+      const pMap = {};
+      state.orders.forEach(o => {
+        const p = o.platform || '其他';
+        if (!pMap[p]) pMap[p] = { count: 0, money: 0, pendingTrack: 0 };
+        pMap[p].count += 1;
+        pMap[p].money += Number(o.settleAmount || 0);
+        if (o.status === 'pending_track') pMap[p].pendingTrack += 1;
+      });
+      const keys = Object.keys(pMap);
+      document.getElementById('platformStatsBox').innerHTML = keys.length ? keys.map(k => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f4f5f7;cursor:pointer;" onclick="jumpToPlatform('${escapeHtml(k)}')">
+          <div>
+            <span class="platform-tag">${escapeHtml(k)}</span>
+            <span style="font-size:12px;color:var(--text-sub);margin-left:6px;">${pMap[k].count} 单${pMap[k].pendingTrack ? ` (缺单号 ${pMap[k].pendingTrack})` : ''}</span>
+          </div>
+          <div style="font-weight:600;">¥${pMap[k].money.toFixed(2)} ›</div>
+        </div>
+      `).join('') : '<div style="font-size:12px;color:var(--text-muted);">暂无下单数据</div>';
+    }
+
+    function jumpToPlatform(p) {
+      state.platformFilter = p;
+      state.statusFilter = 'all';
+      switchTab('tracking');
+    }
+
+    function editProfile() {
+      const name = prompt('设置账本名称或个人昵称：', state.profile.name);
+      if (name !== null && name.trim()) {
+        state.profile.name = name.trim();
+        saveAll();
+        renderMinePage();
+      }
+    }
+
+    // ===== 导出/备份 =====
+    function exportCSV() {
+      if (!state.orders.length) return showToast('暂无订单可导出');
+      const headers = ['记录时间', '平台', '下单账号', '方案名称', '快递公司', '快递单号', '平台订单号', '数量', '应结金额', '实付成本', '预估利润', '状态', '轨迹/备注'];
+      const rows = state.orders.map(o => {
+        const profit = o.paidAmount > 0 ? (o.settleAmount - o.paidAmount).toFixed(2) : '';
+        return [
+          o.createdAt, o.platform, o.account, o.schemeName, o.courier,
+          (o.trackingNos || []).join(' / '), o.platformOrderNo, o.qty,
+          o.settleAmount, o.paidAmount || '', profit,
+          (STATUS_MAP[o.status] || {}).label || o.status,
+          (o.logNote || '') + (o.remark ? ' ' + o.remark : '')
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+      });
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      downloadFile(csv, `报单台账_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
+      showToast('CSV 表格已导出');
+    }
+
+    function exportJSON() {
+      const payload = {
+        exportedAt: nowStr(),
+        schemes: state.schemes,
+        orders: state.orders,
+        accounts: state.accounts,
+        profile: state.profile
+      };
+      downloadFile(JSON.stringify(payload, null, 2), `报单备份_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      showToast('JSON 备份已导出');
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function triggerImportJSON() {
+      document.getElementById('importFileInput').click();
+    }
+
+    function handleImportJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data.orders)) state.orders = data.orders;
+          if (Array.isArray(data.schemes)) state.schemes = data.schemes;
+          if (Array.isArray(data.accounts)) state.accounts = data.accounts;
+          if (data.profile) state.profile = data.profile;
+          saveAll();
+          renderMinePage();
+          showToast('数据恢复成功');
+        } catch (err) {
+          showToast('备份文件格式不正确');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function clearAllData() {
+      if (!confirm('确定要清空所有订单数据吗？（建议先导出备份）')) return;
+      state.orders = [];
+      saveAll();
+      renderMinePage();
+      showToast('订单数据已清空');
+    }
+
+    // 弹窗控制
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('show');
+    }
+    function closeModalOnMask(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    // 初始化
+    loadData();
+    renderReportPage();
+  </script>
+</body>
+</html>
