@@ -336,6 +336,11 @@
         </div>
 
         <div class="form-row">
+          <div style="font-weight:600;">平台返利 (元)</div>
+          <input type="number" step="0.01" id="rebateInput" class="inline-input" placeholder="选填，如返现/京豆" oninput="updateAmountPreview()" />
+        </div>
+
+        <div class="form-row">
           <div style="font-weight:600;">应结算金额</div>
           <div style="text-align:right;">
             <div style="color:var(--primary);font-size:17px;font-weight:700;" id="settleTotalPreview">¥ 0.00</div>
@@ -575,9 +580,10 @@
       </div>
       <div class="field-label">订单状态</div>
       <div class="chip-group" id="detailStatusChips" style="margin-bottom:10px;"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-        <div><div class="field-label">应结算金额 (元)</div><input type="number" step="0.01" id="detailSettle" /></div>
-        <div><div class="field-label">实付成本 (元)</div><input type="number" step="0.01" id="detailPaid" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+        <div><div class="field-label">应结算(元)</div><input type="number" step="0.01" id="detailSettle" /></div>
+        <div><div class="field-label">平台返利</div><input type="number" step="0.01" id="detailRebate" /></div>
+        <div><div class="field-label">实付成本</div><input type="number" step="0.01" id="detailPaid" /></div>
       </div>
       <div class="field-label">平台订单号</div>
       <input type="text" id="detailPlatformOrderNo" style="margin-bottom:10px;" />
@@ -821,10 +827,13 @@
       const sc = getCurrentScheme();
       const total = Number(sc.price || 0) * state.qty;
       document.getElementById('settleTotalPreview').textContent = '¥ ' + total.toFixed(2);
-      const paid = parseFloat(document.getElementById('paidInput').value);
+      const paidStr = document.getElementById('paidInput').value.trim();
+      const rebateStr = document.getElementById('rebateInput').value.trim();
+      const paid = parseFloat(paidStr) || 0;
+      const rebate = parseFloat(rebateStr) || 0;
       const profitEl = document.getElementById('profitPreview');
-      if (!isNaN(paid) && paid > 0) {
-        const profit = total - paid;
+      if (paidStr !== '' || rebateStr !== '') {
+        const profit = total + rebate - paid;
         profitEl.textContent = `预估利润：${profit >= 0 ? '+' : ''}${profit.toFixed(2)} 元`;
         profitEl.style.color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
       } else profitEl.textContent = '';
@@ -836,6 +845,7 @@
       const trackingList = parseLines(document.getElementById('trackingInput').value);
       const queryPhone = document.getElementById('queryPhoneInput').value.trim() || extractPhoneTail(sc.address) || extractPhoneTail(account);
       const paidRaw = parseFloat(document.getElementById('paidInput').value);
+      const rebateRaw = parseFloat(document.getElementById('rebateInput').value);
       const platformOrderNo = document.getElementById('platformOrderInput').value.trim();
       const remark = document.getElementById('remarkInput').value.trim();
 
@@ -849,12 +859,13 @@
 
       if (state.reportMode === 'batch' && trackingList.length > 1) {
         const perPaid = !isNaN(paidRaw) ? Number((paidRaw / trackingList.length).toFixed(2)) : 0;
+        const perRebate = !isNaN(rebateRaw) ? Number((rebateRaw / trackingList.length).toFixed(2)) : 0;
         trackingList.slice().reverse().forEach(no => {
           state.orders.unshift({
             id: 'od_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             trackingNos: [no], courier: detectCourier(no), queryPhone,
             schemeName: sc.name, platform: state.selectedPlatform, account, platformOrderNo,
-            qty: 1, settleAmount: unitPrice, paidAmount: perPaid,
+            qty: 1, settleAmount: unitPrice, paidAmount: perPaid, rebateAmount: perRebate,
             status: 'transit', traces: [], logNote: '已录表，点击刷新获取轨迹', remark,
             createdAt: now, updatedAt: now
           });
@@ -868,6 +879,7 @@
           queryPhone, schemeName: sc.name, platform: state.selectedPlatform, account, platformOrderNo,
           qty: state.qty, settleAmount: Number((unitPrice * state.qty).toFixed(2)),
           paidAmount: !isNaN(paidRaw) ? paidRaw : 0,
+          rebateAmount: !isNaN(rebateRaw) ? rebateRaw : 0,
           status: hasTrack ? 'transit' : 'pending_track',
           traces: [],
           logNote: hasTrack ? '已录表，点击刷新获取轨迹' : '已下单记账，待发货后补填单号',
@@ -879,6 +891,7 @@
       saveAll();
       document.getElementById('trackingInput').value = '';
       document.getElementById('paidInput').value = '';
+      document.getElementById('rebateInput').value = '';
       document.getElementById('platformOrderInput').value = '';
       document.getElementById('remarkInput').value = '';
       state.qty = 1;
@@ -1170,7 +1183,8 @@
         const stInfo = STATUS_MAP[o.status] || STATUS_MAP.transit;
         const hasNo = o.trackingNos && o.trackingNos.length > 0;
         const mainTrack = hasNo ? o.trackingNos[0] : '待补填快递单号';
-        const profit = o.paidAmount > 0 ? (o.settleAmount - o.paidAmount) : null;
+        const rebate = Number(o.rebateAmount || 0);
+        const profit = (o.paidAmount > 0 || rebate > 0) ? (Number(o.settleAmount || 0) + rebate - Number(o.paidAmount || 0)) : null;
 
         return `
           <div class="track-card status-${o.status}">
@@ -1192,7 +1206,7 @@
               <span>· ${escapeHtml(o.courier)}</span>
             </div>
             <div class="track-log-box">
-              <div class="track-log-time">最后轨迹 ${escapeHtml(o.updatedAt || o.createdAt)} · 应结 ¥${Number(o.settleAmount).toFixed(2)}${profit !== null ? ` · 利 ${profit >= 0 ? '+' : ''}${profit.toFixed(1)}` : ''}</div>
+              <div class="track-log-time">最后轨迹 ${escapeHtml(o.updatedAt || o.createdAt)} · 应结 ¥${Number(o.settleAmount).toFixed(2)}${rebate > 0 ? ` · 返 +${rebate.toFixed(1)}` : ''}${profit !== null ? ` · 利 ${profit >= 0 ? '+' : ''}${profit.toFixed(1)}` : ''}</div>
               <div>${escapeHtml(o.logNote || o.remark || '暂无记录')}</div>
             </div>
             <div class="track-footer">
@@ -1225,6 +1239,7 @@
       document.getElementById('detailTracking').value = (o.trackingNos || []).join('\n');
       document.getElementById('detailQueryPhone').value = o.queryPhone || '';
       document.getElementById('detailSettle').value = o.settleAmount || 0;
+      document.getElementById('detailRebate').value = o.rebateAmount || '';
       document.getElementById('detailPaid').value = o.paidAmount || '';
       document.getElementById('detailPlatformOrderNo').value = o.platformOrderNo || '';
       document.getElementById('detailLogNote').value = o.logNote || '';
@@ -1253,6 +1268,7 @@
       if (o.status === 'pending_track' && state.detailStatus === 'pending_track' && tracks.length > 0) o.status = 'transit';
       else o.status = state.detailStatus;
       o.settleAmount = parseFloat(document.getElementById('detailSettle').value) || 0;
+      o.rebateAmount = parseFloat(document.getElementById('detailRebate').value) || 0;
       o.paidAmount = parseFloat(document.getElementById('detailPaid').value) || 0;
       o.platformOrderNo = document.getElementById('detailPlatformOrderNo').value.trim();
       o.logNote = document.getElementById('detailLogNote').value.trim();
@@ -1279,7 +1295,11 @@
       const waitSettle = state.orders.filter(o => ['signed', 'pending_settle'].includes(o.status)).length;
       const settledMoney = state.orders.filter(o => o.status === 'settled').reduce((s, o) => s + Number(o.settleAmount || 0), 0);
       const totalShould = state.orders.reduce((s, o) => s + Number(o.settleAmount || 0), 0);
-      const totalProfit = state.orders.reduce((s, o) => o.paidAmount > 0 ? s + (o.settleAmount - o.paidAmount) : s, 0);
+      const totalProfit = state.orders.reduce((s, o) => {
+        const rebate = Number(o.rebateAmount || 0);
+        const paid = Number(o.paidAmount || 0);
+        return (paid > 0 || rebate > 0) ? s + (Number(o.settleAmount || 0) + rebate - paid) : s;
+      }, 0);
 
       document.getElementById('mineTotalCount').textContent = total;
       document.getElementById('mineWaitIn').textContent = waitIn;
@@ -1327,13 +1347,15 @@
 
     function exportCSV() {
       if (!state.orders.length) return showToast('暂无订单可导出');
-      const headers = ['记录时间', '平台', '账号', '方案名称', '快递公司', '快递单号', '查件尾号', '平台单号', '数量', '应结金额', '实付成本', '预估利润', '状态', '最新轨迹/备注'];
+      const headers = ['记录时间', '平台', '账号', '方案名称', '快递公司', '快递单号', '查件尾号', '平台单号', '数量', '应结金额', '平台返利', '实付成本', '预估利润', '状态', '最新轨迹/备注'];
       const rows = state.orders.map(o => {
-        const profit = o.paidAmount > 0 ? (o.settleAmount - o.paidAmount).toFixed(2) : '';
+        const rebate = Number(o.rebateAmount || 0);
+        const paid = Number(o.paidAmount || 0);
+        const profit = (paid > 0 || rebate > 0) ? (Number(o.settleAmount || 0) + rebate - paid).toFixed(2) : '';
         return [
           o.createdAt, o.platform, o.account, o.schemeName, o.courier,
           (o.trackingNos || []).join(' / '), o.queryPhone || '', o.platformOrderNo, o.qty,
-          o.settleAmount, o.paidAmount || '', profit, (STATUS_MAP[o.status] || {}).label || o.status,
+          o.settleAmount, rebate || '', paid || '', profit, (STATUS_MAP[o.status] || {}).label || o.status,
           (o.logNote || '') + (o.remark ? ' ' + o.remark : '')
         ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
       });
