@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>随手报单 - 录单与实时物流台账</title>
+  <title>随手报单 - 录单与云同步台账</title>
   <style>
     :root {
       --bg: #f5f7fa;
@@ -40,15 +40,32 @@
     }
     .topbar {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px);
-      height: 50px; display: flex; align-items: center; justify-content: space-between;
-      padding: 0 16px; border-bottom: 1px solid rgba(235, 238, 245, 0.8);
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(10px);
+      height: 52px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; border-bottom: 1px solid rgba(235, 238, 245, 0.9);
     }
-    .topbar-title { font-size: 17px; font-weight: 600; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; }
+    .topbar-title { font-size: 17px; font-weight: 700; }
+    .cloud-pill {
+      font-size: 11px; padding: 3px 9px; border-radius: 12px; cursor: pointer;
+      background: #f2f4f7; color: var(--text-sub); border: none; font-weight: 500;
+    }
+    .cloud-pill.ok { background: var(--success-bg); color: var(--success); }
+    .cloud-pill.syncing { background: var(--primary-light); color: var(--primary); }
+    .cloud-pill.err { background: var(--danger-bg); color: var(--danger); }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
     .topbar-action {
       font-size: 13px; color: var(--primary); background: var(--primary-light);
-      border: none; padding: 5px 11px; border-radius: 16px; font-weight: 600; cursor: pointer;
+      border: none; padding: 5px 12px; border-radius: 16px; font-weight: 600; cursor: pointer;
     }
+    .desktop-nav { display: none; gap: 6px; margin: 0 16px; }
+    .desktop-nav-btn {
+      border: none; background: transparent; padding: 7px 14px; border-radius: 10px;
+      font-size: 14px; font-weight: 500; color: var(--text-sub); cursor: pointer;
+    }
+    .desktop-nav-btn:hover { background: #f2f4f7; }
+    .desktop-nav-btn.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+
     .page { display: none; padding: 12px 14px; }
     .page.active { display: block; }
     .card {
@@ -172,6 +189,7 @@
       border: 1px solid var(--border); background: #fff; color: var(--text);
       font-size: 12px; padding: 4px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
+    .btn-outline-sm:hover { border-color: #c5cdd9; }
     .track-meta { margin-top: 6px; font-size: 12px; color: var(--text-sub); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .platform-tag { background: #f0f4ff; color: #2f54eb; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 500; }
     .track-log-box { margin-top: 10px; background: #f7f8fa; border-radius: 8px; padding: 9px 11px; font-size: 12px; color: var(--text-sub); }
@@ -179,7 +197,27 @@
     .track-footer { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
     .track-actions { display: flex; gap: 6px; }
 
-    /* 轨迹时间线弹窗 */
+    /* 电脑端宽屏表格 */
+    .pc-only-table { display: none; }
+    .mobile-only-list { display: block; }
+    .table-wrap {
+      background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); overflow-x: auto;
+    }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    .data-table th {
+      background: #f8fafc; color: var(--text-sub); font-weight: 600;
+      padding: 11px 12px; border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .data-table td {
+      padding: 11px 12px; border-bottom: 1px solid #f2f4f7; vertical-align: middle;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #fafcff; }
+    .td-clamp {
+      max-width: 240px; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; color: var(--text-sub);
+    }
+
     .timeline { position: relative; padding-left: 18px; margin-top: 8px; }
     .timeline::before {
       content: ""; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; background: #e5e7eb;
@@ -248,117 +286,175 @@
       font-size: 13px; z-index: 200; display: none; white-space: nowrap;
     }
     .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 13px; }
+    .preview-box {
+      background: #f7f8fa; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 12px; color: var(--text-sub); margin-top: 10px;
+    }
+
+    /* ===== 电脑浏览器宽屏适配 (>= 960px) ===== */
+    @media (min-width: 960px) {
+      body { padding: 18px 24px; }
+      .app-shell {
+        max-width: 1220px;
+        min-height: calc(100vh - 36px);
+        border-radius: 18px;
+        padding-bottom: 28px;
+      }
+      .topbar {
+        height: 60px; padding: 0 24px; border-radius: 18px 18px 0 0;
+      }
+      .desktop-nav { display: flex; }
+      .bottom-nav { display: none; }
+      .page { padding: 20px 24px; }
+
+      .pc-report-grid {
+        display: grid; grid-template-columns: 380px 1fr; gap: 16px; align-items: start;
+      }
+      .pc-only-table { display: block; }
+      .mobile-only-list { display: none; }
+
+      .scheme-grid-pc {
+        display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+      }
+      .scheme-grid-pc .card { margin-bottom: 0; }
+
+      .pc-mine-grid {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start;
+      }
+      .modal-mask { align-items: center; }
+      .modal-sheet {
+        max-width: 540px; border-radius: 18px; padding: 20px 22px;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="app-shell">
     <div class="topbar">
-      <div class="topbar-title" id="topbarTitle">报单</div>
-      <button class="topbar-action" id="topbarBtn" onclick="handleTopbarAction()">看缺单号</button>
+      <div class="topbar-left">
+        <div class="topbar-title" id="topbarTitle">报单</div>
+        <button class="cloud-pill" id="cloudSyncBadge" onclick="openCloudMenu()">☁️ 本地模式</button>
+      </div>
+
+      <!-- 电脑端顶部菜单 -->
+      <div class="desktop-nav">
+        <button class="desktop-nav-btn active" data-tab="report" onclick="switchTab('report')">📝 报单录表</button>
+        <button class="desktop-nav-btn" data-tab="tracking" onclick="switchTab('tracking')">🚚 物流台账</button>
+        <button class="desktop-nav-btn" data-tab="schemes" onclick="switchTab('schemes')">📦 方案库</button>
+        <button class="desktop-nav-btn" data-tab="mine" onclick="switchTab('mine')">📊 我的 & 设置</button>
+      </div>
+
+      <div class="topbar-right">
+        <button class="topbar-action" id="topbarBtn" onclick="handleTopbarAction()">看缺单号</button>
+      </div>
     </div>
 
     <!-- 报单页 -->
     <section id="page-report" class="page active">
-      <div class="card picker-row" onclick="openSchemePicker()">
-        <div class="picker-label"><span class="req">*</span>报单方案</div>
-        <div class="picker-val">
-          <span id="selectedSchemeName">请选择方案</span>
-          <span>›</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="scheme-box">
-          <div class="scheme-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
-            </svg>
+      <div class="pc-report-grid">
+        <div>
+          <div class="card picker-row" onclick="openSchemePicker()">
+            <div class="picker-label"><span class="req">*</span>报单方案</div>
+            <div class="picker-val">
+              <span id="selectedSchemeName">请选择方案</span>
+              <span>›</span>
+            </div>
           </div>
-          <div style="flex:1;min-width:0;">
-            <div class="scheme-title" id="schemeCardTitle">-</div>
-            <div class="scheme-price">应结算单价：<strong id="schemeCardPrice">0.00</strong> 元</div>
-          </div>
-        </div>
-        <div class="address-box">
-          <div id="schemeCardAddress">转寄地址：暂未设置</div>
-          <button class="copy-btn-mini" title="复制地址" onclick="copyCurrentAddress()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-          </button>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="seg-tabs">
-          <button class="seg-btn active" id="modeSingleBtn" onclick="setReportMode('single')">单个报单</button>
-          <button class="seg-btn" id="modeBatchBtn" onclick="setReportMode('batch')">批量报单</button>
-        </div>
-
-        <div class="field-label">
-          <span><span class="req">*</span>下单平台</span>
-          <span class="field-sub">方便次日按平台对账</span>
-        </div>
-        <div class="chip-group" id="platformChips"></div>
-
-        <div class="field-label">
-          <span>下单账号 / 手机尾号</span>
-          <span class="field-sub">防忘是哪个号下的单</span>
-        </div>
-        <input type="text" id="accountInput" placeholder="如：138****8888 / 主号" style="margin-bottom:8px;" />
-        <div class="chip-group" id="recentAccountChips"></div>
-
-        <div class="field-label">
-          <span>快递单号 <span class="field-sub">(刚下单可先留空，后续补填)</span></span>
-        </div>
-        <textarea id="trackingInput" oninput="onTrackingInput()" placeholder="支持多个单号，一行一个（单个模式=子母件合为一单；批量模式=每行算一单）"></textarea>
-        <div class="detect-hint">已识别 <span id="detectedCount">0</span> 个快递单号 <span id="detectedCourier"></span></div>
-
-        <div class="form-row" style="margin-top:8px;">
-          <div style="font-weight:600;">查快递手机尾号 <span class="field-sub">(顺丰必填)</span></div>
-          <input type="text" id="queryPhoneInput" class="inline-input" style="width:110px!important;" placeholder="后4位(自动)" />
-        </div>
-
-        <div class="form-row">
-          <div style="font-weight:600;">订单数量</div>
-          <div class="stepper">
-            <button class="step-btn" onclick="changeQty(-1)">-</button>
-            <div class="step-val" id="qtyVal">1</div>
-            <button class="step-btn" onclick="changeQty(1)">+</button>
+          <div class="card">
+            <div class="scheme-box">
+              <div class="scheme-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div class="scheme-title" id="schemeCardTitle">-</div>
+                <div class="scheme-price">应结算单价：<strong id="schemeCardPrice">0.00</strong> 元</div>
+              </div>
+            </div>
+            <div class="address-box">
+              <div id="schemeCardAddress">转寄地址：暂未设置</div>
+              <button class="copy-btn-mini" title="复制地址" onclick="copyCurrentAddress()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div class="form-row">
-          <div style="font-weight:600;">实付成本 (元)</div>
-          <input type="number" step="0.01" id="paidInput" class="inline-input" placeholder="选填，算利润" oninput="updateAmountPreview()" />
-        </div>
-
-        <div class="form-row">
-          <div style="font-weight:600;">平台返利 (元)</div>
-          <input type="number" step="0.01" id="rebateInput" class="inline-input" placeholder="选填，如返现/京豆" oninput="updateAmountPreview()" />
-        </div>
-
-        <div class="form-row">
-          <div style="font-weight:600;">应结算金额</div>
-          <div style="text-align:right;">
-            <div style="color:var(--primary);font-size:17px;font-weight:700;" id="settleTotalPreview">¥ 0.00</div>
-            <div style="font-size:11px;color:var(--success);" id="profitPreview"></div>
+        <div class="card">
+          <div class="seg-tabs">
+            <button class="seg-btn active" id="modeSingleBtn" onclick="setReportMode('single')">单个报单</button>
+            <button class="seg-btn" id="modeBatchBtn" onclick="setReportMode('batch')">批量报单</button>
           </div>
-        </div>
 
-        <div class="form-row">
-          <div style="font-weight:600;">平台订单号</div>
-          <input type="text" id="platformOrderInput" class="inline-input" style="width:185px!important;" placeholder="选填，防漏单" />
-        </div>
+          <div class="field-label">
+            <span><span class="req">*</span>下单平台</span>
+            <span class="field-sub">方便次日按平台对账</span>
+          </div>
+          <div class="chip-group" id="platformChips"></div>
 
-        <div style="margin-top:10px;">
-          <div class="field-label">备注</div>
-          <textarea id="remarkInput" style="min-height:60px;" placeholder="补充说明（选填）"></textarea>
-        </div>
+          <div class="field-label">
+            <span>下单账号 / 手机尾号</span>
+            <span class="field-sub">防忘是哪个号下的单</span>
+          </div>
+          <input type="text" id="accountInput" placeholder="如：138****8888 / 主号" style="margin-bottom:8px;" />
+          <div class="chip-group" id="recentAccountChips"></div>
 
-        <button class="submit-btn" onclick="submitReport()">立即记录 / 报单</button>
+          <div class="field-label">
+            <span>快递单号 <span class="field-sub">(刚下单可先留空，后续补填)</span></span>
+          </div>
+          <textarea id="trackingInput" oninput="onTrackingInput()" placeholder="支持多个单号，一行一个（单个模式=子母件合为一单；批量模式=每行算一单）"></textarea>
+          <div class="detect-hint">已识别 <span id="detectedCount">0</span> 个快递单号 <span id="detectedCourier"></span></div>
+
+          <div class="form-row" style="margin-top:8px;">
+            <div style="font-weight:600;">查快递手机尾号 <span class="field-sub">(顺丰必填)</span></div>
+            <input type="text" id="queryPhoneInput" class="inline-input" style="width:110px!important;" placeholder="后4位(自动)" />
+          </div>
+
+          <div class="form-row">
+            <div style="font-weight:600;">订单数量</div>
+            <div class="stepper">
+              <button class="step-btn" onclick="changeQty(-1)">-</button>
+              <div class="step-val" id="qtyVal">1</div>
+              <button class="step-btn" onclick="changeQty(1)">+</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div style="font-weight:600;">实付成本 (元)</div>
+            <input type="number" step="0.01" id="paidInput" class="inline-input" placeholder="选填，算利润" oninput="updateAmountPreview()" />
+          </div>
+
+          <div class="form-row">
+            <div style="font-weight:600;">平台返利 (元)</div>
+            <input type="number" step="0.01" id="rebateInput" class="inline-input" placeholder="选填，如返现/京豆" oninput="updateAmountPreview()" />
+          </div>
+
+          <div class="form-row">
+            <div style="font-weight:600;">应结算金额</div>
+            <div style="text-align:right;">
+              <div style="color:var(--primary);font-size:17px;font-weight:700;" id="settleTotalPreview">¥ 0.00</div>
+              <div style="font-size:11px;color:var(--success);" id="profitPreview"></div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div style="font-weight:600;">平台订单号</div>
+            <input type="text" id="platformOrderInput" class="inline-input" style="width:185px!important;" placeholder="选填，防漏单" />
+          </div>
+
+          <div style="margin-top:10px;">
+            <div class="field-label">备注</div>
+            <textarea id="remarkInput" style="min-height:60px;" placeholder="补充说明（选填）"></textarea>
+          </div>
+
+          <button class="submit-btn" onclick="submitReport()">立即记录 / 报单</button>
+        </div>
       </div>
     </section>
 
@@ -402,15 +498,17 @@
           <span class="search-icon">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </span>
-          <input type="text" id="searchInput" placeholder="搜单号 / 方案 / 账号 / 备注" oninput="renderTrackingList()" />
+          <input type="text" id="searchInput" placeholder="搜单号 / 方案 / 账号 / 平台单号 / 备注" oninput="renderTrackingList()" />
         </div>
-        <button class="btn-outline-sm" id="syncAllBtn" style="height:38px;padding:0 12px;border-color:var(--primary);color:var(--primary);font-weight:600;" onclick="syncAllTransit()">刷新在途</button>
+        <button class="btn-outline-sm" id="syncAllBtn" style="height:38px;padding:0 14px;border-color:var(--primary);color:var(--primary);font-weight:600;" onclick="syncAllTransit()">刷新在途</button>
+        <button class="btn-outline-sm" style="height:38px;padding:0 12px;" onclick="exportCSV()">导出表</button>
       </div>
 
       <div class="chip-group" id="trackPlatformFilter" style="margin-bottom:10px;"></div>
 
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" id="trackSummaryText">共 0 条记录</div>
-      <div id="trackingListContainer"></div>
+      <div class="mobile-only-list" id="trackingListContainer"></div>
+      <div class="pc-only-table" id="trackingTableContainer"></div>
     </section>
 
     <!-- 方案库页 -->
@@ -422,7 +520,7 @@
         </div>
         <button class="submit-btn" style="width:auto;height:36px;padding:0 14px;margin:0;font-size:13px;" onclick="openSchemeEditor()">+ 新增方案</button>
       </div>
-      <div id="schemeManageList"></div>
+      <div class="scheme-grid-pc" id="schemeManageList"></div>
     </section>
 
     <!-- 我的页 -->
@@ -431,61 +529,77 @@
         <div class="avatar" id="profileAvatar">单</div>
         <div style="flex:1;">
           <div class="profile-name" id="profileName">我的报单小账本</div>
-          <div class="profile-sub" id="profileSub">本地实时保存 · 支持真实物流同步</div>
+          <div class="profile-sub" id="profileSub">支持手机与电脑云端实时同步</div>
         </div>
         <button class="btn-outline-sm" onclick="editProfile()">修改</button>
       </div>
 
-      <div class="card">
-        <div class="summary-4">
-          <div class="item"><div class="val" id="mineTotalCount">0</div><div class="lbl">全部报单</div></div>
-          <div class="item"><div class="val" id="mineWaitIn">0</div><div class="lbl">待入库/在途</div></div>
-          <div class="item"><div class="val" id="mineWaitSettle">0</div><div class="lbl">待结算</div></div>
-          <div class="item"><div class="val" id="mineSettledMoney">¥0.00</div><div class="lbl">已结算金额</div></div>
-        </div>
-        <div style="border-top:1px solid #f2f4f7;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:12px;color:var(--text-sub);">
-          <span>应结总额：<strong id="mineTotalShould" style="color:var(--text);">¥0.00</strong></span>
-          <span>累计预估利润：<strong id="mineTotalProfit" style="color:var(--success);">¥0.00</strong></span>
-        </div>
-      </div>
-
-      <div class="card menu-list">
-        <div class="menu-item" onclick="openApiConfigModal()">
-          <div class="menu-left">
-            <span>🔌</span>
-            <div>
-              <div>实时物流接口配置</div>
-              <div style="font-size:11px;color:var(--text-muted);" id="apiStatusDesc">未配置 Worker 地址</div>
+      <div class="pc-mine-grid">
+        <div>
+          <div class="card">
+            <div class="summary-4">
+              <div class="item"><div class="val" id="mineTotalCount">0</div><div class="lbl">全部报单</div></div>
+              <div class="item"><div class="val" id="mineWaitIn">0</div><div class="lbl">待入库/在途</div></div>
+              <div class="item"><div class="val" id="mineWaitSettle">0</div><div class="lbl">待结算</div></div>
+              <div class="item"><div class="val" id="mineSettledMoney">¥0.00</div><div class="lbl">已结算金额</div></div>
+            </div>
+            <div style="border-top:1px solid #f2f4f7;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;font-size:12px;color:var(--text-sub);">
+              <span>应结总额：<strong id="mineTotalShould" style="color:var(--text);">¥0.00</strong></span>
+              <span>累计预估利润：<strong id="mineTotalProfit" style="color:var(--success);">¥0.00</strong></span>
             </div>
           </div>
-          <span style="color:var(--primary);font-size:13px;">去设置 ›</span>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="field-label" style="margin-bottom:10px;">
-          <span>各平台下单汇总</span>
-          <span class="field-sub">点击跳到对应平台订单</span>
+          <div class="card">
+            <div class="field-label" style="margin-bottom:10px;">
+              <span>各平台下单汇总</span>
+              <span class="field-sub">点击跳到对应平台订单</span>
+            </div>
+            <div id="platformStatsBox"></div>
+          </div>
         </div>
-        <div id="platformStatsBox"></div>
-      </div>
 
-      <div class="card menu-list">
-        <div class="menu-item" onclick="exportCSV()">
-          <div class="menu-left"><span>📊</span><span>导出 Excel 台账 (.csv)</span></div>
-          <span style="color:var(--text-muted);">›</span>
-        </div>
-        <div class="menu-item" onclick="exportJSON()">
-          <div class="menu-left"><span>💾</span><span>导出完整备份 (.json)</span></div>
-          <span style="color:var(--text-muted);">›</span>
-        </div>
-        <div class="menu-item" onclick="triggerImportJSON()">
-          <div class="menu-left"><span>📥</span><span>从备份恢复数据 (.json)</span></div>
-          <span style="color:var(--text-muted);">›</span>
-        </div>
-        <div class="menu-item" onclick="clearAllData()">
-          <div class="menu-left" style="color:var(--danger);"><span>🗑️</span><span>清空全部本地订单</span></div>
-          <span style="color:var(--text-muted);">›</span>
+        <div>
+          <div class="card menu-list">
+            <div class="menu-item" onclick="openApiConfigModal()">
+              <div class="menu-left">
+                <span>🔌</span>
+                <div>
+                  <div>后台与物流接口配置</div>
+                  <div style="font-size:11px;color:var(--text-muted);" id="apiStatusDesc">未配置 Worker 地址</div>
+                </div>
+              </div>
+              <span style="color:var(--primary);font-size:13px;">去设置 ›</span>
+            </div>
+            <div class="menu-item" onclick="openCloudMenu()">
+              <div class="menu-left">
+                <span>☁️</span>
+                <div>
+                  <div>云端多端同步</div>
+                  <div style="font-size:11px;color:var(--text-muted);" id="cloudDescText">手机/电脑填同一 Worker 地址即可互通</div>
+                </div>
+              </div>
+              <span style="color:var(--primary);font-size:13px;">同步/管理 ›</span>
+            </div>
+          </div>
+
+          <div class="card menu-list">
+            <div class="menu-item" onclick="exportCSV()">
+              <div class="menu-left"><span>📊</span><span>导出 Excel 台账 (.csv)</span></div>
+              <span style="color:var(--text-muted);">›</span>
+            </div>
+            <div class="menu-item" onclick="exportJSON()">
+              <div class="menu-left"><span>💾</span><span>导出完整备份 (.json)</span></div>
+              <span style="color:var(--text-muted);">›</span>
+            </div>
+            <div class="menu-item" onclick="triggerImportJSON()">
+              <div class="menu-left"><span>📥</span><span>从 JSON 备份恢复</span></div>
+              <span style="color:var(--text-muted);">›</span>
+            </div>
+            <div class="menu-item" onclick="clearAllData()">
+              <div class="menu-left" style="color:var(--danger);"><span>🗑️</span><span>清空全部本地订单</span></div>
+              <span style="color:var(--text-muted);">›</span>
+            </div>
+          </div>
         </div>
       </div>
       <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="handleImportJSON(event)" />
@@ -596,18 +710,33 @@
     </div>
   </div>
 
-  <!-- 实时物流接口配置弹窗 -->
+  <!-- 后台与物流接口配置弹窗 -->
   <div class="modal-mask" id="apiConfigModal" onclick="closeModalOnMask(event, 'apiConfigModal')">
     <div class="modal-sheet">
-      <div class="modal-header"><span>实时物流接口配置</span><button class="close-x" onclick="closeModal('apiConfigModal')">×</button></div>
+      <div class="modal-header"><span>后台与物流接口配置</span><button class="close-x" onclick="closeModal('apiConfigModal')">×</button></div>
       <div style="font-size:12px;color:var(--text-sub);background:#f7f8fa;padding:10px;border-radius:10px;margin-bottom:12px;">
-        填入你部署好的 Cloudflare Worker 地址后，点击“刷新在途”即可自动拉取顺丰/圆通/中通/极兔等实时物流轨迹。
+        手机和电脑填同一个 Cloudflare Worker 地址与口令，既能查实时物流，也能自动把订单/方案云同步。
       </div>
       <div class="field-label">Worker 接口地址</div>
-      <input type="url" id="cfgWorkerUrl" placeholder="https://kuaidi-proxy.xxx.workers.dev" style="margin-bottom:12px;" />
-      <div class="field-label">访问口令 Token <span class="field-sub">(如果 Worker 里没设可留空)</span></div>
-      <input type="password" id="cfgAuthToken" placeholder="选填" style="margin-bottom:14px;" />
-      <button class="submit-btn" onclick="saveApiConfig()">保存配置</button>
+      <input type="url" id="cfgWorkerUrl" placeholder="https://kuaidi-api.xxx.workers.dev" style="margin-bottom:12px;" />
+      <div class="field-label">访问口令 Token <span class="field-sub">(对应 Worker 里的 ACCESS_TOKEN)</span></div>
+      <input type="password" id="cfgAuthToken" placeholder="没设密码可留空" style="margin-bottom:12px;" />
+      <div class="field-label">账本空间名 <span class="field-sub">(默认 default，一般不用改)</span></div>
+      <input type="text" id="cfgSpace" placeholder="default" style="margin-bottom:14px;" />
+      <button class="submit-btn" onclick="saveApiConfig()">保存并同步云端</button>
+    </div>
+  </div>
+
+  <!-- 云同步操作弹窗 -->
+  <div class="modal-mask" id="cloudMenuModal" onclick="closeModalOnMask(event, 'cloudMenuModal')">
+    <div class="modal-sheet">
+      <div class="modal-header"><span>云端多端同步</span><button class="close-x" onclick="closeModal('cloudMenuModal')">×</button></div>
+      <div id="cloudInfoBox" class="preview-box" style="margin-top:0;margin-bottom:12px;"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="submit-btn" style="margin-top:0;" onclick="manualPullCloud()">⬇️ 从云端拉取最新（覆盖本机）</button>
+        <button class="btn-outline-sm" style="height:42px;border-color:var(--primary);color:var(--primary);font-weight:600;" onclick="manualPushCloud()">⬆️ 把本机数据强推到云端（覆盖云端）</button>
+        <button class="btn-outline-sm" style="height:40px;" onclick="closeModal('cloudMenuModal');openApiConfigModal();">⚙️ 修改 Worker 接口与口令</button>
+      </div>
     </div>
   </div>
 
@@ -620,6 +749,7 @@
       ACCOUNTS: 'bd_accounts_v2',
       PROFILE: 'bd_profile_v2',
       API_CFG: 'bd_apicfg_v2',
+      CLOUD_REV: 'bd_cloud_rev_v2',
       SEEDED: 'bd_seeded_v2'
     };
 
@@ -635,14 +765,18 @@
 
     let state = {
       schemes: [], orders: [], accounts: [],
-      profile: { name: '我的报单小账本', sub: '本地实时保存 · 支持真实物流同步' },
-      apiCfg: { workerUrl: '', token: '' },
+      profile: { name: '我的报单小账本', sub: '支持手机与电脑云端实时同步' },
+      apiCfg: { workerUrl: '', token: '', space: 'default' },
+      cloudRev: 0,
+      cloudLastTime: '',
       selectedSchemeId: '', selectedPlatform: '唯品会',
       reportMode: 'single', qty: 1,
       statusFilter: 'all', platformFilter: '全部',
       detailStatus: 'transit',
       currentTlOrderId: ''
     };
+
+    let pushTimer = null;
 
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, m => ({
@@ -655,7 +789,7 @@
       el.textContent = msg;
       el.style.display = 'block';
       clearTimeout(el._t);
-      el._t = setTimeout(() => { el.style.display = 'none'; }, 2200);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
     }
 
     function copyText(text, okMsg = '已复制') {
@@ -725,7 +859,8 @@
         const pf = JSON.parse(localStorage.getItem(KEYS.PROFILE) || 'null');
         if (pf) state.profile = pf;
         const cfg = JSON.parse(localStorage.getItem(KEYS.API_CFG) || 'null');
-        if (cfg) state.apiCfg = cfg;
+        if (cfg) state.apiCfg = { space: 'default', ...cfg };
+        state.cloudRev = parseInt(localStorage.getItem(KEYS.CLOUD_REV) || '0', 10) || 0;
       } catch (e) { console.error(e); }
 
       if (state.schemes.length > 0) {
@@ -734,18 +869,219 @@
       }
     }
 
-    function saveAll() {
+    function saveLocalOnly() {
       localStorage.setItem(KEYS.SCHEMES, JSON.stringify(state.schemes));
       localStorage.setItem(KEYS.ORDERS, JSON.stringify(state.orders));
       localStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(state.accounts));
       localStorage.setItem(KEYS.PROFILE, JSON.stringify(state.profile));
       localStorage.setItem(KEYS.API_CFG, JSON.stringify(state.apiCfg));
+      localStorage.setItem(KEYS.CLOUD_REV, String(state.cloudRev || 0));
     }
 
+    function saveAll(skipCloud = false) {
+      saveLocalOnly();
+      if (!skipCloud && state.apiCfg.workerUrl) {
+        scheduleCloudPush();
+      }
+    }
+
+    // ===== 云同步核心逻辑 =====
+    function setCloudPill(status, text) {
+      const el = document.getElementById('cloudSyncBadge');
+      el.className = 'cloud-pill' + (status ? ' ' + status : '');
+      el.textContent = text;
+    }
+
+    function getSyncEndpoint() {
+      const base = (state.apiCfg.workerUrl || '').replace(/\/+$/, '');
+      const space = encodeURIComponent(state.apiCfg.space || 'default');
+      return `${base}/sync?space=${space}`;
+    }
+
+    function getAuthHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.apiCfg.token) headers['X-Auth-Token'] = state.apiCfg.token;
+      return headers;
+    }
+
+    function buildSyncPayload() {
+      return {
+        schemes: state.schemes,
+        orders: state.orders,
+        accounts: state.accounts,
+        profile: state.profile
+      };
+    }
+
+    function applyCloudData(data, rev) {
+      if (!data) return;
+      if (Array.isArray(data.schemes) && data.schemes.length) state.schemes = data.schemes;
+      if (Array.isArray(data.orders)) state.orders = data.orders;
+      if (Array.isArray(data.accounts)) state.accounts = data.accounts;
+      if (data.profile) state.profile = data.profile;
+      state.cloudRev = rev || 1;
+      if (!state.schemes.find(s => s.id === state.selectedSchemeId) && state.schemes.length) {
+        state.selectedSchemeId = state.schemes[0].id;
+      }
+      saveLocalOnly();
+      refreshActivePage();
+    }
+
+    function refreshActivePage() {
+      if (document.getElementById('page-report').classList.contains('active')) renderReportPage();
+      if (document.getElementById('page-tracking').classList.contains('active')) renderTrackingPage();
+      if (document.getElementById('page-schemes').classList.contains('active')) renderSchemeManage();
+      if (document.getElementById('page-mine').classList.contains('active')) renderMinePage();
+    }
+
+    async function autoPullOnStartup() {
+      if (!state.apiCfg.workerUrl) {
+        setCloudPill('', '☁️ 本地模式');
+        return;
+      }
+      setCloudPill('syncing', '☁️ 同步中...');
+      try {
+        const resp = await fetch(getSyncEndpoint(), { headers: getAuthHeaders() });
+        if (resp.status === 401) {
+          setCloudPill('err', '☁️ 口令未填/错误');
+          showToast('请在【我的 → 后台配置】填写正确的 ACCESS_TOKEN');
+          return;
+        }
+        const res = await resp.json();
+        if (!res.ok) {
+          setCloudPill('err', '☁️ 同步异常');
+          return;
+        }
+        if (res.empty) {
+          // 云端为空，直接把手机本地已有数据上传上去
+          const ok = await pushToCloud(true);
+          if (ok) showToast('已自动将本机数据备份到云端');
+          return;
+        }
+        if (res.rev > state.cloudRev) {
+          if (state.orders.length > 0 && state.cloudRev === 0) {
+            if (confirm(`云端已有 ${res.data?.orders?.length || 0} 条订单，本机也有 ${state.orders.length} 条。\n点【确定】用云端覆盖本机，点【取消】保留本机并可在顶部点“☁️”手动上传。`)) {
+              applyCloudData(res.data, res.rev);
+              state.cloudLastTime = nowStr();
+              setCloudPill('ok', '☁️ 已同步');
+              showToast('已从云端同步最新数据');
+            } else {
+              setCloudPill('err', '☁️ 待手动同步');
+            }
+          } else {
+            applyCloudData(res.data, res.rev);
+            state.cloudLastTime = nowStr();
+            setCloudPill('ok', '☁️ 已同步');
+          }
+        } else {
+          state.cloudLastTime = nowStr();
+          setCloudPill('ok', '☁️ 已同步');
+        }
+      } catch (e) {
+        setCloudPill('err', '☁️ 离线');
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!state.apiCfg.workerUrl) return;
+      setCloudPill('syncing', '☁️ 上传中...');
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => pushToCloud(false), 600);
+    }
+
+    async function pushToCloud(force = false) {
+      if (!state.apiCfg.workerUrl) return false;
+      setCloudPill('syncing', '☁️ 上传中...');
+      try {
+        const resp = await fetch(getSyncEndpoint(), {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            rev: state.cloudRev,
+            force,
+            data: buildSyncPayload()
+          })
+        });
+        if (resp.status === 401) {
+          setCloudPill('err', '☁️ 口令错误');
+          showToast('访问口令错误，请检查配置');
+          return false;
+        }
+        const res = await resp.json();
+        if (res.ok) {
+          state.cloudRev = res.rev;
+          state.cloudLastTime = nowStr();
+          saveLocalOnly();
+          setCloudPill('ok', '☁️ 已同步');
+          return true;
+        }
+        if (res.conflict) {
+          setCloudPill('err', '☁️ 版本冲突');
+          if (confirm('云端有另一台设备刚更新的数据！\n点【确定】拉取云端最新数据，点【取消】强行用本机覆盖云端。')) {
+            applyCloudData(res.serverData, res.serverRev);
+            setCloudPill('ok', '☁️ 已同步');
+            showToast('已更新为云端最新数据');
+          } else {
+            await pushToCloud(true);
+          }
+          return false;
+        }
+        setCloudPill('err', '☁️ 上传失败');
+        showToast(res.message || '云端保存失败');
+        return false;
+      } catch (e) {
+        setCloudPill('err', '☁️ 离线');
+        return false;
+      }
+    }
+
+    function openCloudMenu() {
+      if (!state.apiCfg.workerUrl) {
+        openApiConfigModal();
+        return showToast('请先填入 Worker 地址开启云同步');
+      }
+      document.getElementById('cloudInfoBox').innerHTML = `
+        <div><strong>同步状态：</strong>${escapeHtml(document.getElementById('cloudSyncBadge').textContent)}</div>
+        <div><strong>当前版本号：</strong>v${state.cloudRev} · 空间：${escapeHtml(state.apiCfg.space || 'default')}</div>
+        <div><strong>本机订单数：</strong>${state.orders.length} 单 · 方案 ${state.schemes.length} 个</div>
+        ${state.cloudLastTime ? `<div><strong>最近同步：</strong>${escapeHtml(state.cloudLastTime)}</div>` : ''}
+      `;
+      document.getElementById('cloudMenuModal').classList.add('show');
+    }
+
+    async function manualPullCloud() {
+      setCloudPill('syncing', '☁️ 拉取中...');
+      try {
+        const resp = await fetch(getSyncEndpoint(), { headers: getAuthHeaders() });
+        const res = await resp.json();
+        if (!res.ok) return showToast(res.message || '拉取失败');
+        if (res.empty) return showToast('云端还是空的，请先点上传');
+        applyCloudData(res.data, res.rev);
+        state.cloudLastTime = nowStr();
+        setCloudPill('ok', '☁️ 已同步');
+        closeModal('cloudMenuModal');
+        showToast(`已拉取云端 ${state.orders.length} 条订单`);
+      } catch (e) {
+        setCloudPill('err', '☁️ 拉取失败');
+        showToast('网络失败：' + e.message);
+      }
+    }
+
+    async function manualPushCloud() {
+      const ok = await pushToCloud(true);
+      if (ok) {
+        closeModal('cloudMenuModal');
+        showToast('本机数据已全部覆盖上传到云端');
+      }
+    }
+
+    // ===== 页面切换 =====
     function switchTab(tab) {
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
       document.getElementById('page-' + tab).classList.add('active');
-      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.nav-item, .desktop-nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
       const titleMap = { report: '报单', tracking: '物流轨迹', schemes: '方案库', mine: '我的' };
       const actionMap = { report: '看缺单号', tracking: '+ 记一单', schemes: '+ 新方案', mine: '接口设置' };
       document.getElementById('topbarTitle').textContent = titleMap[tab];
@@ -803,7 +1139,7 @@
     }
 
     function parseLines(raw) {
-      return raw.split(/[\n,;，；\s]+/).map(s => s.trim()).filter(Boolean);
+      return String(raw || '').split(/[\n,;，；/\s]+/).map(s => s.trim()).filter(Boolean);
     }
 
     function onTrackingInput() {
@@ -885,7 +1221,7 @@
           logNote: hasTrack ? '已录表，点击刷新获取轨迹' : '已下单记账，待发货后补填单号',
           remark, createdAt: now, updatedAt: now
         });
-        showToast(hasTrack ? '已保存，可前往物流轨迹刷新' : '已记为【缺单号】');
+        showToast(hasTrack ? '已保存并同步' : '已记为【缺单号】');
       }
 
       saveAll();
@@ -899,38 +1235,29 @@
       onTrackingInput();
     }
 
-    // ===== 真实物流查询核心逻辑 =====
-    async function fetchRealTracking(order) {
-      if (!state.apiCfg.workerUrl) {
-        throw new Error('NO_WORKER');
-      }
-      if (!order.trackingNos || !order.trackingNos.length) {
-        throw new Error('暂无快递单号');
-      }
+    // ===== 真实物流查询 =====
+    async function fetchRealTracking(order, skipSync = false) {
+      if (!state.apiCfg.workerUrl) throw new Error('NO_WORKER');
+      if (!order.trackingNos || !order.trackingNos.length) throw new Error('暂无快递单号');
       const no = order.trackingNos[0];
       const endpoint = state.apiCfg.workerUrl.replace(/\/+$/, '');
-      const headers = { 'Content-Type': 'application/json' };
-      if (state.apiCfg.token) headers['X-Auth-Token'] = state.apiCfg.token;
 
       const resp = await fetch(endpoint, {
         method: 'POST',
-        headers,
-        body: JSON.stringify({
-          num: no,
-          phone: order.queryPhone || ''
-        })
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ num: no, phone: order.queryPhone || '' })
       });
       if (!resp.ok) throw new Error('接口返回 HTTP ' + resp.status);
       const data = await resp.json();
       if (!data.ok) {
         order.logNote = data.message || '暂无物流记录';
         order.updatedAt = nowStr();
-        saveAll();
+        saveAll(skipSync);
         return { updated: false, message: order.logNote };
       }
 
       order.courier = data.courier || order.courier;
-      order.traces = data.traces || [];
+      order.traces = (data.traces || []).slice(0, 25);
       if (order.traces.length > 0) {
         order.logNote = order.traces[0].context;
         order.updatedAt = order.traces[0].time || nowStr();
@@ -938,13 +1265,12 @@
         order.updatedAt = nowStr();
       }
 
-      // 只有未结算的订单，才按真实物流自动更新状态
       if (!['pending_settle', 'settled'].includes(order.status)) {
         if (data.state === 'signed') order.status = 'signed';
         else if (data.state === 'problem') order.status = 'problem';
         else order.status = 'transit';
       }
-      saveAll();
+      saveAll(skipSync);
       return { updated: true, order };
     }
 
@@ -968,7 +1294,7 @@
 
     async function syncAllTransit() {
       if (!state.apiCfg.workerUrl) {
-        showToast('请先在下方设置 Worker 接口地址');
+        showToast('请先设置 Worker 接口地址');
         openApiConfigModal();
         return;
       }
@@ -981,15 +1307,16 @@
       for (let i = 0; i < targets.length; i++) {
         btn.textContent = `${i + 1}/${targets.length}`;
         try {
-          const res = await fetchRealTracking(targets[i]);
+          const res = await fetchRealTracking(targets[i], true);
           if (res.updated) okCount++;
         } catch (e) { console.error(e); }
         await new Promise(r => setTimeout(r, 300));
       }
       btn.disabled = false;
       btn.textContent = '刷新在途';
+      saveAll();
       renderTrackingPage();
-      showToast(`刷新完成：${okCount}/${targets.length} 单已更新最新轨迹`);
+      showToast(`刷新完成：${okCount}/${targets.length} 单已更新`);
     }
 
     // ===== 轨迹时间线弹窗 =====
@@ -1132,7 +1459,7 @@
       saveAll(); renderSchemeManage(); showToast('已删除');
     }
 
-    // ===== 物流轨迹列表 =====
+    // ===== 物流轨迹列表（手机卡片 + 电脑表格双视图） =====
     function setStatusFilter(st) {
       state.statusFilter = st;
       ['pending_track', 'transit', 'signed', 'all'].forEach(k => {
@@ -1145,9 +1472,9 @@
     function renderTrackingPage() {
       const banner = document.getElementById('apiBannerBox');
       if (state.apiCfg.workerUrl) {
-        banner.innerHTML = `<div class="api-banner ok"><span>✅ 已连接实时物流接口，可点击“刷新在途”自动追踪</span><span style="text-decoration:underline;cursor:pointer;" onclick="openApiConfigModal()">修改</span></div>`;
+        banner.innerHTML = `<div class="api-banner ok"><span>✅ 已连接云端后台与实时物流</span><span style="text-decoration:underline;cursor:pointer;" onclick="openApiConfigModal()">设置</span></div>`;
       } else {
-        banner.innerHTML = `<div class="api-banner warn"><span>⚠️ 未配置 Worker 接口，目前无法自动拉取轨迹</span><span style="font-weight:700;cursor:pointer;" onclick="openApiConfigModal()">去配置 ›</span></div>`;
+        banner.innerHTML = `<div class="api-banner warn"><span>⚠️ 未配置 Worker 接口，目前仅本地存储</span><span style="font-weight:700;cursor:pointer;" onclick="openApiConfigModal()">去配置 ›</span></div>`;
       }
 
       document.getElementById('statPendingTrack').textContent = state.orders.filter(o => o.status === 'pending_track').length;
@@ -1177,8 +1504,16 @@
 
       document.getElementById('trackSummaryText').textContent = `共 ${filtered.length} 个单号`;
       const container = document.getElementById('trackingListContainer');
-      if (!filtered.length) { container.innerHTML = '<div class="empty-state">暂无符合条件的订单，去【报单】记一单吧</div>'; return; }
+      const tableBox = document.getElementById('trackingTableContainer');
 
+      if (!filtered.length) {
+        const empty = '<div class="empty-state">暂无符合条件的订单，去【报单】记一单吧</div>';
+        container.innerHTML = empty;
+        tableBox.innerHTML = empty;
+        return;
+      }
+
+      // 1. 渲染手机端卡片
       container.innerHTML = filtered.map(o => {
         const stInfo = STATUS_MAP[o.status] || STATUS_MAP.transit;
         const hasNo = o.trackingNos && o.trackingNos.length > 0;
@@ -1220,6 +1555,76 @@
           </div>
         `;
       }).join('');
+
+      // 2. 渲染电脑端宽屏表格
+      tableBox.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>平台 / 账号</th>
+                <th>方案名称</th>
+                <th>快递单号</th>
+                <th>状态</th>
+                <th>账目明细</th>
+                <th>最新物流 / 备注</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(o => {
+                const stInfo = STATUS_MAP[o.status] || STATUS_MAP.transit;
+                const hasNo = o.trackingNos && o.trackingNos.length > 0;
+                const mainTrack = hasNo ? o.trackingNos[0] : '缺单号';
+                const rebate = Number(o.rebateAmount || 0);
+                const paid = Number(o.paidAmount || 0);
+                const profit = (paid > 0 || rebate > 0) ? (Number(o.settleAmount || 0) + rebate - paid) : null;
+
+                return `
+                  <tr>
+                    <td>
+                      <span class="platform-tag">${escapeHtml(o.platform || '其他')}</span>
+                      <div style="font-size:12px;margin-top:3px;">${escapeHtml(o.account || '-')}</div>
+                      <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(o.createdAt)}</div>
+                    </td>
+                    <td style="max-width:210px;">
+                      <div style="font-weight:600;">${escapeHtml(o.schemeName)}</div>
+                      ${o.platformOrderNo ? `<div style="font-size:11px;color:var(--text-muted);">单号:${escapeHtml(o.platformOrderNo)}</div>` : ''}
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:4px;">
+                        <span style="font-weight:700;${!hasNo ? 'color:var(--purple);' : ''}">${escapeHtml(mainTrack)}</span>
+                        ${hasNo ? `<button class="icon-btn" title="复制" onclick="copyText('${escapeHtml(o.trackingNos.join('\\n'))}','已复制单号')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
+                      </div>
+                      <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(o.courier)}${o.queryPhone ? ' · 尾号' + escapeHtml(o.queryPhone) : ''}</div>
+                    </td>
+                    <td><span class="badge ${stInfo.badge}">${stInfo.label}</span></td>
+                    <td style="white-space:nowrap;">
+                      <div style="font-weight:600;color:var(--primary);">结 ¥${Number(o.settleAmount).toFixed(2)}</div>
+                      <div style="font-size:11px;color:var(--text-sub);">
+                        ${paid > 0 ? `本 ${paid}` : '本 -'}${rebate > 0 ? ` · 返 +${rebate}` : ''}
+                      </div>
+                      ${profit !== null ? `<div style="font-size:11px;font-weight:600;color:${profit >= 0 ? 'var(--success)' : 'var(--danger)'};">利 ${profit >= 0 ? '+' : ''}${profit.toFixed(2)}</div>` : ''}
+                    </td>
+                    <td>
+                      <div class="td-clamp" title="${escapeHtml(o.logNote || o.remark || '')}">${escapeHtml(o.logNote || o.remark || '暂无记录')}</div>
+                      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHtml(o.updatedAt || '')}</div>
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        ${hasNo ? `<button class="btn-outline-sm" onclick="openTraceModal('${o.id}')">轨迹</button>` : `<button class="btn-outline-sm" style="color:var(--purple);border-color:var(--purple);" onclick="openOrderDetail('${o.id}')">补单号</button>`}
+                        ${hasNo ? `<button class="btn-outline-sm" style="color:var(--primary);border-color:#b7d7ff;" onclick="refreshSingleOrder('${o.id}')">刷新</button>` : ''}
+                        ${(o.status === 'signed' || o.status === 'pending_settle') ? `<button class="btn-outline-sm" onclick="quickSetStatus('${o.id}','settled')">已结</button>` : ''}
+                        <button class="btn-outline-sm" onclick="openOrderDetail('${o.id}')">编辑</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     function quickSetStatus(id, status) {
@@ -1289,6 +1694,7 @@
       document.getElementById('profileSub').textContent = state.profile.sub;
       document.getElementById('profileAvatar').textContent = (state.profile.name || '单').slice(0, 1);
       document.getElementById('apiStatusDesc').textContent = state.apiCfg.workerUrl ? ('已连接：' + state.apiCfg.workerUrl) : '未配置 Worker 地址（点击填写）';
+      document.getElementById('cloudDescText').textContent = state.apiCfg.workerUrl ? `当前版本 v${state.cloudRev} · 空间 ${state.apiCfg.space || 'default'}` : '需先配置 Worker 地址';
 
       const total = state.orders.length;
       const waitIn = state.orders.filter(o => ['pending_track', 'transit'].includes(o.status)).length;
@@ -1327,17 +1733,18 @@
     function openApiConfigModal() {
       document.getElementById('cfgWorkerUrl').value = state.apiCfg.workerUrl || '';
       document.getElementById('cfgAuthToken').value = state.apiCfg.token || '';
+      document.getElementById('cfgSpace').value = state.apiCfg.space || 'default';
       document.getElementById('apiConfigModal').classList.add('show');
     }
 
-    function saveApiConfig() {
+    async function saveApiConfig() {
       state.apiCfg.workerUrl = document.getElementById('cfgWorkerUrl').value.trim();
       state.apiCfg.token = document.getElementById('cfgAuthToken').value.trim();
-      saveAll();
+      state.apiCfg.space = document.getElementById('cfgSpace').value.trim() || 'default';
+      saveLocalOnly();
       closeModal('apiConfigModal');
-      if (document.getElementById('page-mine').classList.contains('active')) renderMinePage();
-      if (document.getElementById('page-tracking').classList.contains('active')) renderTrackingPage();
-      showToast('接口配置已保存');
+      refreshActivePage();
+      await autoPullOnStartup();
     }
 
     function editProfile() {
@@ -1393,7 +1800,7 @@
     }
 
     function clearAllData() {
-      if (!confirm('确定清空所有本地订单吗？')) return;
+      if (!confirm('确定清空所有本地订单吗？（云端数据在下次上传前不会受影响）')) return;
       state.orders = []; saveAll(); renderMinePage(); showToast('已清空');
     }
 
@@ -1402,6 +1809,7 @@
 
     loadData();
     renderReportPage();
+    autoPullOnStartup();
   </script>
 </body>
 </html>
